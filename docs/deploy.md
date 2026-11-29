@@ -18,7 +18,10 @@ Al crear el servidor en Forge:
 ## 2. Sitio
 
 1. Crea el sitio `tarjetero.halivert.dev`, conectado a este repositorio,
-   rama `main`, con *web directory* `/public`.
+   rama `main`, con *web directory* `/public` y **Website isolation** con el
+   usuario `tarjetero`: corre con su propio usuario de Linux y vive en
+   `/home/tarjetero/tarjetero.halivert.dev`. Las rutas de esta guía asumen
+   eso.
 2. **SSL**: emite el certificado de Let's Encrypt y activa la redirección de
    HTTP a HTTPS.
 3. **Database**: crea la base `tarjetero` y un usuario solo para ella.
@@ -113,10 +116,10 @@ SPF; si un día usas dos proveedores, inclúyelos en el mismo.
 - *Queues*: conexión `redis`, cola `default`, `--tries=3`. Manda los correos
   de restablecer contraseña, para que la página no espere al servidor de
   correo; sin worker, esos correos no salen.
-- *Scheduler*: cada minuto, usuario `forge`, con la ruta completa (el cron
+- *Scheduler*: cada minuto, usuario `tarjetero` (el del sitio aislado), con la ruta completa (el cron
   no corre desde la carpeta del sitio; sin ella falla con *Could not open
   input file: artisan*):
-  `php8.4 /home/forge/tarjetero.halivert.dev/artisan schedule:run`
+  `php8.4 /home/tarjetero/tarjetero.halivert.dev/artisan schedule:run`
   (con *zero downtime deployments*, `…/current/artisan`). Corre los
   respaldos, la limpieza de eventos de seguridad viejos y las alertas.
 
@@ -126,7 +129,7 @@ Con `REGISTRATION=false` nadie puede registrarse solo. Las cuentas se crean
 por SSH con una invitación, que no necesita correo:
 
 ```sh
-cd /home/forge/tarjetero.halivert.dev
+cd /home/tarjetero/tarjetero.halivert.dev
 php artisan user:invite ana@example.com "Ana" --founder
 ```
 
@@ -151,14 +154,17 @@ pierden con él. Cópialos a otro lado de vez en cuando, por ejemplo desde tu
 computadora:
 
 ```sh
-rsync -av forge@tarjetero.halivert.dev:/home/forge/backups/ ~/Respaldos/tarjetero/
+rsync -av tarjetero@tarjetero.halivert.dev:/home/tarjetero/backups/ ~/Respaldos/tarjetero/
 ```
+
+Para entrar como `tarjetero`, agrega tu llave SSH a ese usuario en Forge
+(*Server → SSH Keys*, eligiendo el usuario).
 
 Para probarlo a mano y para restaurar (prueba restaurar al menos una vez):
 
 ```sh
 php artisan db:backup
-gunzip -c /home/forge/backups/tarjetero-AAAA-MM-DD-HHMMSS.sql.gz | mysql -u tarjetero -p tarjetero
+gunzip -c /home/tarjetero/backups/tarjetero-AAAA-MM-DD-HHMMSS.sql.gz | mysql -u tarjetero -p tarjetero
 ```
 
 Sin la `APP_KEY`, el respaldo no sirve para el límite cifrado.
