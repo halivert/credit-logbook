@@ -3,12 +3,11 @@
 namespace App\API;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Security\EnsureIpIsNotBlocked;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Fortify;
@@ -25,9 +24,12 @@ class LoginController extends Controller
 
         $email = Str::lower($attrs[Fortify::username()]);
 
-        $user = User::query()->where(Fortify::username(), $email)->first();
+        // Through the user provider: a missing account takes as long as a
+        // wrong password (App\Auth\TimingSafeUserProvider)
+        $credentials = [Fortify::username() => $email, 'password' => $request->password];
+        $user = Auth::guard('web')->getProvider()->retrieveByCredentials($credentials);
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user || !Auth::guard('web')->getProvider()->validateCredentials($user, $credentials)) {
             // Counted like a web attempt: activity, metrics and the IP limit
             event(new Failed('sanctum', $user, [Fortify::username() => $email]));
 
