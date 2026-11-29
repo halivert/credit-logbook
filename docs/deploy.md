@@ -113,8 +113,12 @@ SPF; si un día usas dos proveedores, inclúyelos en el mismo.
 - *Queues*: conexión `redis`, cola `default`, `--tries=3`. Manda los correos
   de restablecer contraseña, para que la página no espere al servidor de
   correo; sin worker, esos correos no salen.
-- *Scheduler*: `php artisan schedule:run` cada minuto. Corre los respaldos,
-  la limpieza de eventos de seguridad viejos y las alertas.
+- *Scheduler*: cada minuto, usuario `forge`, con la ruta completa (el cron
+  no corre desde la carpeta del sitio; sin ella falla con *Could not open
+  input file: artisan*):
+  `php8.4 /home/forge/tarjetero.halivert.dev/artisan schedule:run`
+  (con *zero downtime deployments*, `…/current/artisan`). Corre los
+  respaldos, la limpieza de eventos de seguridad viejos y las alertas.
 
 ## 6. Usuarios
 
