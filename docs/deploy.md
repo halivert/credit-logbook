@@ -93,9 +93,15 @@ alertas de seguridad), así que alcanza el plan gratis de
 5. Prueba desde el servidor:
 
    ```sh
-   php artisan tinker
-   >>> Mail::raw('Prueba', fn ($m) => $m->to('tu@correo.com')->subject('Prueba'));
+   php artisan tinker --execute='Mail::raw("Prueba", fn ($m) => $m->to("tu@correo.com")->subject("Prueba"));'
    ```
+
+   `MAIL_PORT` es 2587 y no 587 porque muchos proveedores de VPS (DigitalOcean,
+   por ejemplo) bloquean las conexiones salientes a los puertos de correo 25,
+   465 y 587; con el 587 el envío falla con *Connection timed out*. Resend
+   escucha también en 2587 (STARTTLS) y 2465 (SSL) para eso. Si cambias
+   variables del `.env` sin desplegar, corre `php artisan optimize` para que
+   Laravel las vea.
 
 Se usa por SMTP a propósito, sin el paquete ni las funciones propias de
 Resend: para cambiar de proveedor (por ejemplo a Amazon SES) basta cambiar
