@@ -6,6 +6,7 @@ use App\CreditCards\CreditCard;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 
 class PurchasePolicy
 {
@@ -36,9 +37,7 @@ class PurchasePolicy
      */
     public function create(User $user, CreditCard $creditCard): Response
     {
-        return $creditCard->user->is($user)
-            ? $this->allow()
-            : $this->denyAsNotFound();
+        return Gate::inspect('update', $creditCard);
     }
 
     /**
@@ -47,7 +46,7 @@ class PurchasePolicy
     public function update(User $user, Purchase $purchase): Response
     {
         return $purchase->user->is($user)
-            ? $this->allow()
+            ? Gate::inspect('update', $purchase->creditCard)
             : $this->denyAsNotFound();
     }
 
@@ -56,8 +55,6 @@ class PurchasePolicy
      */
     public function delete(User $user, Purchase $purchase): Response
     {
-        return $purchase->user->is($user)
-            ? $this->allow()
-            : $this->denyAsNotFound();
+        return $this->update($user, $purchase);
     }
 }

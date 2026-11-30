@@ -8,6 +8,7 @@ import InputError from "@/Components/InputError.vue"
 import InputLabel from "@/Components/InputLabel.vue"
 import TextInput from "@/Components/TextInput.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
+import ReadOnlyNotice from "@/Components/CreditCards/ReadOnlyNotice.vue"
 import { useFormat } from "@/format"
 
 type Line = {
@@ -21,6 +22,9 @@ type Adjustment = { id: string; date: string; concept: string; amount: string }
 
 const props = defineProps<{
     creditCard: CreditCard
+    /** Over the plan's limit: the comparison is shown, nothing is saved */
+    readOnly: boolean
+    cardLimit: number | null
     statement: Statement
     bankAmount: string | null
     reconciliation: {
@@ -87,6 +91,8 @@ const secondary = "btn inline-flex justify-center items-center"
 
         <div class="py-6 sm:py-12">
             <div class="max-w-lg mx-auto px-4 sm:px-6 space-y-6">
+                <ReadOnlyNotice v-if="readOnly" :card-limit="cardLimit" />
+
                 <section
                     class="card space-y-6"
                 >
@@ -103,7 +109,7 @@ const secondary = "btn inline-flex justify-center items-center"
                         </p>
                     </div>
 
-                    <form @submit.prevent="save">
+                    <form v-if="!readOnly" @submit.prevent="save">
                         <div>
                             <InputLabel
                                 for="to_avoid_interest"
@@ -182,7 +188,7 @@ const secondary = "btn inline-flex justify-center items-center"
                             duplicado?
                         </p>
 
-                        <div class="grid grid-cols-2 gap-3">
+                        <div v-if="!readOnly" class="grid grid-cols-2 gap-3">
                             <Link
                                 :href="
                                     route('credit-cards.purchases.create', [
@@ -208,7 +214,7 @@ const secondary = "btn inline-flex justify-center items-center"
                                 Ajustar
                             </button>
                         </div>
-                        <p class="text-note text-warning">
+                        <p v-if="!readOnly" class="text-note text-warning">
                             Si no encuentras la causa, "Ajustar" registra la
                             diferencia en el corte para que cuadre. Puedes
                             borrar el ajuste después.
@@ -284,6 +290,7 @@ const secondary = "btn inline-flex justify-center items-center"
                                     }}
                                 </p>
                                 <button
+                                    v-if="!readOnly"
                                     type="button"
                                     class="btn is-error is-icon"
                                     @click="removeAdjustment(adjustment)"

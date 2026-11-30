@@ -29,6 +29,8 @@ export type CreditCard = {
     balance_used?: number
     available_credit?: number
     current_statement?: Statement
+    /** On the list of cards: over the plan's limit, only seen and deleted */
+    read_only?: boolean
     deleted_at: DateString | null
     created_at: DateString
     updated_at: DateString

@@ -31,8 +31,15 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
-            'subscription' => fake()->randomElement(Subscription::cases()),
+            'subscription' => Subscription::Free,
         ];
+    }
+
+    public function subscribed(Subscription $subscription = Subscription::Pro): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'subscription' => $subscription,
+        ]);
     }
 
     /**

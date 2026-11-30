@@ -44,7 +44,7 @@ class PaymentPolicy
     public function update(User $user, Payment $payment): Response
     {
         return $user->is($payment->user)
-            ? $this->allow()
+            ? Gate::inspect('update', $payment->creditCard)
             : $this->denyAsNotFound();
     }
 
@@ -53,8 +53,6 @@ class PaymentPolicy
      */
     public function delete(User $user, Payment $payment): Response
     {
-        return $user->is($payment->user)
-            ? $this->allow()
-            : $this->denyAsNotFound();
+        return $this->update($user, $payment);
     }
 }
