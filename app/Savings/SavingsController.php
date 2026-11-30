@@ -17,9 +17,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Money set aside in savings pockets to pay the cards: each charge of a
- * closing is marked as saved, all of it or part, and the total is compared
- * with the payment to avoid interest of every card.
+ * Money set aside in savings pockets to pay the cards: each charge still
+ * to pay is marked as saved, all of it or part, and the total says how much
+ * is missing or left over.
  */
 class SavingsController extends Controller
 {
@@ -29,11 +29,14 @@ class SavingsController extends Controller
 
         $periods = $creditCards->map(function (CreditCard $creditCard) {
             $statement = $creditCard->statement();
+            $owed = $statement->remainingCents > 0;
 
             return [
                 'creditCard' => $creditCard,
                 'statement' => $statement,
-                'current' => PeriodCharges::of($creditCard, $statement->closing),
+                'owed' => $owed,
+                // A paid closing has nothing left to save for
+                'current' => $owed ? PeriodCharges::of($creditCard, $statement->closing) : collect(),
                 'next' => PeriodCharges::of($creditCard, $statement->nextClosing),
             ];
         });
@@ -42,46 +45,34 @@ class SavingsController extends Controller
             ...$period['current'], ...$period['next'],
         ]));
 
-        // The latest closing of the cards that still owe it
-        $current = $periods
-            ->filter(fn (array $period) => $period['statement']->remainingCents > 0)
+        // Every card closes on its own day: what's still to pay, whatever
+        // the closing
+        $cards = $periods
+            ->filter(fn (array $period) => $period['owed'] || $period['next']->isNotEmpty())
             ->map(fn (array $period) => [
                 'id' => $period['creditCard']->id,
                 'name' => $period['creditCard']->name,
-                'closing_date' => $period['statement']->closing->toDateString(),
-                'due_date' => $period['statement']->due->toDateString(),
-                'to_avoid_interest' => Money::fromCents($period['statement']->toAvoidInterestCents),
-                'charges' => $this->withSaved($period['current'], $period['statement']->closing, $saved),
+                'owed' => $period['owed'] ? [
+                    'closing_date' => $period['statement']->closing->toDateString(),
+                    'due_date' => $period['statement']->due->toDateString(),
+                    'to_avoid_interest' => Money::fromCents($period['statement']->toAvoidInterestCents),
+                ] : null,
+                'next_closing_date' => $period['statement']->nextClosing->toDateString(),
+                'charges' => $this->withSaved($period['current'], $period['statement']->closing, $saved)
+                    ->concat($this->withSaved($period['next'], $period['statement']->nextClosing, $saved))
+                    ->values(),
             ])
             ->values();
 
-        // Charged since the closing, saved ahead for the next statement
-        $next = $periods
-            ->filter(fn (array $period) => $period['next']->isNotEmpty())
-            ->map(fn (array $period) => [
-                'id' => $period['creditCard']->id,
-                'name' => $period['creditCard']->name,
-                'closing_date' => $period['statement']->nextClosing->toDateString(),
-                'charges' => $this->withSaved($period['next'], $period['statement']->nextClosing, $saved),
-            ])
-            ->values();
-
-        $toPayCents = $periods
-            ->filter(fn (array $period) => $period['statement']->remainingCents > 0)
-            ->sum(fn (array $period) => $period['statement']->toAvoidInterestCents);
+        $chargedCents = $this->totalCents($cards, 'amount');
+        $savedCents = $this->totalCents($cards, 'saved');
 
         return Inertia::render('Savings/Index', [
-            'current' => [
-                'cards' => $current,
-                'to_pay' => Money::fromCents($toPayCents),
-                ...$this->totals($current),
-                'difference' => Money::fromCents($this->totalCents($current, 'saved') - $toPayCents),
-            ],
-            'next' => [
-                'cards' => $next,
-                'charged' => Money::fromCents($this->totalCents($next, 'amount')),
-                ...$this->totals($next),
-            ],
+            'cards' => $cards,
+            'charged' => Money::fromCents($chargedCents),
+            'saved' => Money::fromCents($savedCents),
+            'base' => Money::fromCents($this->totalCents($cards, 'amount', 'installment')),
+            'difference' => Money::fromCents($savedCents - $chargedCents),
         ]);
     }
 
@@ -163,17 +154,6 @@ class SavingsController extends Controller
                 ? min($charge['cents'], $saved->get("{$charge['purchase_id']}|{$closing->toDateString()}", 0))
                 : 0),
         ]);
-    }
-
-    /**
-     * Saved, and the base: the installments of the closing.
-     */
-    private function totals(Collection $cards): array
-    {
-        return [
-            'saved' => Money::fromCents($this->totalCents($cards, 'saved')),
-            'base' => Money::fromCents($this->totalCents($cards, 'amount', 'installment')),
-        ];
     }
 
     private function totalCents(Collection $cards, string $key, ?string $kind = null): int

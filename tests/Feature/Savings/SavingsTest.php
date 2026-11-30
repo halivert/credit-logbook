@@ -20,7 +20,8 @@ use Tests\TestCase;
  * - Lavadora, September 15th: 6 × $100, the 3rd this closing, the 4th next
  * - Tacos, November 25th: $200, next closing
  *
- * To pay this closing: $850.50 + 3 × $100 = $1,150.50.
+ * Still to pay, whatever the closing: $850.50 + $100 + $200 + $100 =
+ * $1,250.50.
  */
 class SavingsTest extends TestCase
 {
@@ -81,45 +82,36 @@ class SavingsTest extends TestCase
     }
 
     #[Test]
-    public function it_lists_what_each_closing_charges_with_the_installment_of_each(): void
+    public function it_lists_what_each_card_still_charges_whatever_the_closing(): void
     {
         $this->get(route('savings.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Savings/Index')
-                ->where('current.to_pay', 1150.5)
-                ->where('current.base', 100)
-                ->where('current.cards.0.name', 'Oro')
-                ->where('current.cards.0.charges', fn ($charges) => collect($charges)->pluck('concept')->all() === [
-                    'Super', 'Lavadora · mensualidad 3 de 6',
-                ])
-                ->where('next.charged', 300)
-                ->where('next.base', 100)
-                ->where('next.cards.0.charges', fn ($charges) => collect($charges)->pluck('concept')->all() === [
-                    'Tacos', 'Lavadora · mensualidad 4 de 6',
+                ->where('charged', 1250.5)
+                ->where('base', 200)
+                ->where('cards.0.name', 'Oro')
+                ->where('cards.0.owed.to_avoid_interest', 1150.5)
+                ->where('cards.0.owed.closing_date', '2026-11-20')
+                ->where('cards.0.next_closing_date', '2026-12-20')
+                ->where('cards.0.charges', fn ($charges) => collect($charges)->pluck('concept')->all() === [
+                    'Super', 'Lavadora · mensualidad 3 de 6', 'Tacos', 'Lavadora · mensualidad 4 de 6',
                 ]));
     }
 
     #[Test]
-    public function what_is_saved_is_compared_with_the_payment_to_avoid_interest(): void
+    public function what_is_saved_is_compared_with_what_is_still_to_pay(): void
     {
         $this->save($this->super, '850.50')->assertSessionHasNoErrors();
         $this->save($this->lavadora, '40')->assertSessionHasNoErrors();
+        $this->save($this->tacos, '200', '2026-12-20')->assertSessionHasNoErrors();
 
         $this->get(route('savings.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('current.saved', 890.5)
-                ->where('current.difference', -260)
-                ->where('current.cards.0.charges.1.saved', 40));
-
-        // All of this closing's charges saved, and still $200 short: what
-        // is owed from before this period isn't a charge to mark
-        $this->save($this->lavadora, '100');
-
-        $this->get(route('savings.index'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('current.saved', 950.5)
-                ->where('current.difference', -200));
+                ->where('saved', 1090.5)
+                ->where('difference', -160)
+                ->where('cards.0.charges.1.saved', 40)
+                ->where('cards.0.charges.2.saved', 200));
     }
 
     #[Test]
@@ -142,8 +134,9 @@ class SavingsTest extends TestCase
 
         $this->get(route('savings.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('current.saved', 100)
-                ->where('next.saved', 100));
+                ->where('saved', 200)
+                ->where('cards.0.charges.1.saved', 100)
+                ->where('cards.0.charges.3.saved', 100));
     }
 
     #[Test]
@@ -188,9 +181,11 @@ class SavingsTest extends TestCase
 
         $this->get(route('savings.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('current.cards', [])
-                ->where('current.to_pay', 0)
-                ->where('next.charged', 300));
+                ->where('cards.0.owed', null)
+                ->where('charged', 300)
+                ->where('cards.0.charges', fn ($charges) => collect($charges)->pluck('concept')->all() === [
+                    'Tacos', 'Lavadora · mensualidad 4 de 6',
+                ]));
     }
 
     #[Test]
