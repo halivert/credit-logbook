@@ -22,7 +22,7 @@ class ReconciliationController extends Controller
 {
     public function show(CreditCard $creditCard): Response
     {
-        $this->authorize('update', $creditCard);
+        $this->authorize('view', $creditCard);
 
         $statement = $creditCard->statement();
         $bankStatement = $this->bankStatement($creditCard, $statement);
@@ -30,6 +30,8 @@ class ReconciliationController extends Controller
 
         return Inertia::render('Reconciliations/Show', [
             'creditCard' => $creditCard,
+            'readOnly' => $creditCard->isReadOnly(),
+            'cardLimit' => $creditCard->user->plan()->cardLimit(),
             'statement' => $statement->toArray(),
             'bankAmount' => $bankStatement?->to_avoid_interest,
             'reconciliation' => $reconciliation ? [

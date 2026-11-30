@@ -5,9 +5,13 @@ import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import CreditCardSummary from "@/Components/CreditCards/CreditCardSummary.vue"
 import PurchaseRow from "@/Components/CreditCards/PurchaseRow.vue"
 import PencilIcon from "@/Components/Icons/PencilIcon.vue"
+import DeleteCreditCard from "@/Components/CreditCards/DeleteCreditCard.vue"
+import ReadOnlyNotice from "@/Components/CreditCards/ReadOnlyNotice.vue"
 
 defineProps<{
     creditCard: CreditCard
+    readOnly: boolean
+    cardLimit: number | null
     purchases: SimplePaginator<Purchase>
     installmentPurchases: Purchase[]
 }>()
@@ -34,6 +38,7 @@ function deletePurchase(purchase: Purchase) {
                 </h2>
 
                 <Link
+                    v-if="!readOnly"
                     :href="route('credit-cards.edit', creditCard)"
                     class="btn is-icon shrink-0"
                 >
@@ -45,6 +50,8 @@ function deletePurchase(purchase: Purchase) {
 
         <div class="py-6 sm:py-12">
             <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
+                <ReadOnlyNotice v-if="readOnly" :card-limit="cardLimit" />
+
                 <section
                     class="card is-compact"
                 >
@@ -54,7 +61,7 @@ function deletePurchase(purchase: Purchase) {
                     />
                 </section>
 
-                <div class="grid grid-cols-2 gap-4 px-1">
+                <div v-if="!readOnly" class="grid grid-cols-2 gap-4 px-1">
                     <Link
                         :href="route('credit-cards.purchases.create', creditCard)"
                         class="btn is-primary flex justify-center items-center"
@@ -89,6 +96,7 @@ function deletePurchase(purchase: Purchase) {
                             v-for="purchase in installmentPurchases"
                             :key="purchase.id"
                             :purchase="purchase"
+                            :readonly="readOnly"
                             @delete="deletePurchase"
                         />
                     </ul>
@@ -108,6 +116,7 @@ function deletePurchase(purchase: Purchase) {
                             v-for="purchase in purchases.data"
                             :key="purchase.id"
                             :purchase="purchase"
+                            :readonly="readOnly"
                             @delete="deletePurchase"
                         />
                     </ul>
@@ -141,6 +150,9 @@ function deletePurchase(purchase: Purchase) {
                         </Link>
                     </nav>
                 </section>
+
+                <!-- Editing is closed, so deleting lives here -->
+                <DeleteCreditCard v-if="readOnly" :credit-card="creditCard" />
             </div>
         </div>
     </AuthenticatedLayout>

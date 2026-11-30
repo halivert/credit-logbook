@@ -49,6 +49,12 @@ class CreditCard extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Over the owner's plan limit: it can be seen and deleted, not changed */
+    public function isReadOnly(): bool
+    {
+        return ! ($this->user->writableCreditCardIds()?->contains($this->id) ?? true);
+    }
+
     public function purchases(): HasMany
     {
         // Installment progress depends on the card's closing dates

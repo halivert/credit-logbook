@@ -14,6 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
@@ -105,5 +106,40 @@ class User extends Authenticatable implements PasskeyUser
     public function creditCards(): HasMany
     {
         return $this->hasMany(CreditCard::class);
+    }
+
+    /** The column may be null on accounts from before the plans */
+    public function plan(): Subscription
+    {
+        return $this->subscription ?? Subscription::Free;
+    }
+
+    public function canAddCreditCard(): bool
+    {
+        $limit = $this->plan()->cardLimit();
+
+        return $limit === null || $this->creditCards()->count() < $limit;
+    }
+
+    /**
+     * Over the plan's limit, the oldest cards can still be written to; the
+     * rest are read-only (seen and deleted, nothing added or changed). So
+     * nothing is lost when someone goes back to the free plan.
+     *
+     * @return Collection<int, string>|null null when all can
+     */
+    public function writableCreditCardIds(): ?Collection
+    {
+        $limit = $this->plan()->cardLimit();
+
+        if ($limit === null) {
+            return null;
+        }
+
+        return $this->creditCards()
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('id');
     }
 }

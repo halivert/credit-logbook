@@ -7,6 +7,9 @@ import Pagination from "@/Components/Pagination.vue"
 
 defineProps<{
     creditCards: LengthAwarePaginator<CreditCard>
+    /** null when the plan has no limit */
+    cardLimit: number | null
+    canAddCreditCard: boolean
 }>()
 </script>
 
@@ -34,6 +37,12 @@ defineProps<{
                             class="card is-compact is-link block h-full"
                         >
                             <CreditCardSummary :credit-card="creditCard" />
+                            <p
+                                v-if="creditCard.read_only"
+                                class="mt-2 text-note text-warning"
+                            >
+                                Solo lectura
+                            </p>
                         </Link>
                     </li>
                 </ul>
@@ -54,11 +63,16 @@ defineProps<{
                 />
 
                 <Link
+                    v-if="canAddCreditCard"
                     class="btn is-primary flex sm:inline-flex justify-center"
                     :href="route('credit-cards.create')"
                 >
                     Agregar tarjeta
                 </Link>
+                <p v-else class="reading notice is-warning text-small">
+                    Tu plan incluye {{ cardLimit }} tarjetas. Para agregar otra,
+                    borra una de las que tienes.
+                </p>
             </div>
         </div>
     </AuthenticatedLayout>

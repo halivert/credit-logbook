@@ -23,10 +23,16 @@ class CreditCardController extends Controller
             ->where('user_id', auth()->user()->id)
             ->paginate(10);
 
-        $creditCards->getCollection()->each->append(['balance_used', 'available_credit', 'current_statement']);
+        $writable = auth()->user()->writableCreditCardIds();
+
+        $creditCards->getCollection()->each(fn (CreditCard $creditCard) => $creditCard
+            ->append(['balance_used', 'available_credit', 'current_statement'])
+            ->setAttribute('read_only', $writable !== null && ! $writable->contains($creditCard->id)));
 
         return Inertia::render('CreditCards/Index', [
-            'creditCards' => $creditCards
+            'creditCards' => $creditCards,
+            'cardLimit' => auth()->user()->plan()->cardLimit(),
+            'canAddCreditCard' => auth()->user()->canAddCreditCard(),
         ]);
     }
 
@@ -71,6 +77,8 @@ class CreditCardController extends Controller
 
         return Inertia::render('CreditCards/Show', [
             'creditCard' => $creditCard->append(['balance_used', 'available_credit', 'current_statement']),
+            'readOnly' => $creditCard->isReadOnly(),
+            'cardLimit' => $creditCard->user->plan()->cardLimit(),
             'purchases' => $purchases,
             'installmentPurchases' => $installmentPurchases,
         ]);
