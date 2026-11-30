@@ -9,6 +9,17 @@ export type SavingCharge = {
     kind: "purchase" | "refund" | "installment"
     amount: Money
     saved: Money
+    /** On the list to put back, where it was charged */
+    card_name?: string
+}
+
+/** Taken from the savings pockets without a card charge */
+export type Replenishment = {
+    id: string
+    date: DateString
+    concept: string
+    amount: Money
+    repaid: Money
 }
 
 export type SavingCard = {

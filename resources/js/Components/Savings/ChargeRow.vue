@@ -8,6 +8,8 @@ import TextInput from "@/Components/TextInput.vue"
 
 const props = defineProps<{
     charge: SavingCharge
+    /** Where to save it; a purchase's charge by default */
+    url?: string
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
@@ -25,7 +27,7 @@ const form = useForm({
 
 function save(value: number | string, checkbox?: HTMLInputElement) {
     form.amount = String(value)
-    form.put(route("savings.update", props.charge.purchase_id), {
+    form.put(props.url ?? route("savings.update", props.charge.purchase_id), {
         preserveScroll: true,
         onSuccess: () => (editing.value = false),
         // The browser already ticked it: when nothing was saved, the props
@@ -75,6 +77,9 @@ async function editPartial() {
                 <span class="block truncate font-medium">{{ charge.concept }}</span>
                 <span class="block text-small text-muted">
                     {{ toShortDate(charge.date) }}
+                    <template v-if="charge.card_name">
+                        · {{ charge.card_name }}</template
+                    >
                     <template v-if="isRefund"> · Devolución</template>
                     <template v-else-if="isPartial">
                         · guardado {{ toCurrency(saved) }}, faltan
@@ -99,6 +104,8 @@ async function editPartial() {
             >
                 Parcial
             </button>
+
+            <slot name="actions" />
         </div>
 
         <form

@@ -5,9 +5,10 @@ namespace App\Models;
 use App\CreditCards\CreditCard;
 use App\Enums\Subscription;
 use App\Notifications\ResetPassword;
+use App\Savings\Replenishment;
 use App\Security\SecurityEvent;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -141,5 +142,10 @@ class User extends Authenticatable implements PasskeyUser
             ->orderBy('id')
             ->limit($limit)
             ->pluck('id');
+    }
+
+    public function replenishments(): HasMany
+    {
+        return $this->hasMany(Replenishment::class);
     }
 }

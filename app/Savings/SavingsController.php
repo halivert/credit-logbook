@@ -6,6 +6,7 @@ use App\CreditCards\BillingCycle;
 use App\CreditCards\CreditCard;
 use App\CreditCards\PeriodCharges;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Purchases\Purchase;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -68,6 +69,7 @@ class SavingsController extends Controller
         $savedCents = $this->totalCents($cards, 'saved');
 
         return Inertia::render('Savings/Index', [
+            'replenish' => $this->replenish($request->user()),
             'cards' => $cards,
             'charged' => Money::fromCents($chargedCents),
             'saved' => Money::fromCents($savedCents),
@@ -120,6 +122,45 @@ class SavingsController extends Controller
         }
 
         return back();
+    }
+
+    /**
+     * Owed to the savings pockets: what past closings charged that wasn't
+     * saved, and what was taken from them without a card.
+     */
+    private function replenish(User $user): array
+    {
+        $charges = UnsavedCharges::of($user)->map(fn (array $charge) => [
+            'purchase_id' => $charge['purchase_id'],
+            'closing_date' => $charge['closing_date'],
+            'date' => $charge['date'],
+            'concept' => $charge['concept'],
+            'kind' => $charge['kind'],
+            'card_name' => $charge['card_name'],
+            'amount' => Money::fromCents($charge['cents']),
+            'saved' => Money::fromCents($charge['saved_cents']),
+        ]);
+
+        $manual = $user->replenishments()
+            ->whereColumn('repaid', '<', 'amount')
+            ->orderBy('date')
+            ->get()
+            ->map(fn (Replenishment $replenishment) => [
+                'id' => $replenishment->id,
+                'date' => $replenishment->date->toDateString(),
+                'concept' => $replenishment->concept,
+                'amount' => $replenishment->amount,
+                'repaid' => $replenishment->repaid,
+            ]);
+
+        $cents = $charges->sum(fn (array $charge) => Money::toCents($charge['amount']) - Money::toCents($charge['saved']))
+            + $manual->sum(fn (array $item) => Money::toCents($item['amount']) - Money::toCents($item['repaid']));
+
+        return [
+            'charges' => $charges->values(),
+            'manual' => $manual->values(),
+            'total' => Money::fromCents($cents),
+        ];
     }
 
     /**
