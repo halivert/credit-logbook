@@ -4,12 +4,14 @@ namespace App\Purchases;
 
 use App\CreditCards\CreditCard;
 use App\Models\User;
+use App\Savings\Saving;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
 class Purchase extends Model
@@ -51,6 +53,11 @@ class Purchase extends Model
         return $this->belongsTo(CreditCard::class);
     }
 
+
+    public function savings(): HasMany
+    {
+        return $this->hasMany(Saving::class);
+    }
 
     public function user(): HasOneThrough
     {

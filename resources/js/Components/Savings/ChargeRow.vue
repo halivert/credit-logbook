@@ -1,0 +1,126 @@
+<script setup lang="ts">
+import type { SavingCharge } from "./types"
+import { useForm } from "@inertiajs/vue3"
+import { computed, nextTick, ref } from "vue"
+import { useFormat } from "@/format"
+import InputError from "@/Components/InputError.vue"
+import TextInput from "@/Components/TextInput.vue"
+
+const props = defineProps<{
+    charge: SavingCharge
+}>()
+
+const { toCurrency, toShortDate } = useFormat()
+
+const amount = computed(() => Number(props.charge.amount))
+const saved = computed(() => Number(props.charge.saved))
+const isRefund = computed(() => props.charge.kind === "refund")
+const isSaved = computed(() => amount.value > 0 && saved.value >= amount.value)
+const isPartial = computed(() => saved.value > 0 && !isSaved.value)
+
+const form = useForm({
+    closing_date: props.charge.closing_date,
+    amount: "",
+})
+
+function save(value: number | string) {
+    form.amount = String(value)
+    form.put(route("savings.update", props.charge.purchase_id), {
+        preserveScroll: true,
+        onSuccess: () => (editing.value = false),
+    })
+}
+
+// Saving only part of it
+const editing = ref(false)
+const partial = ref("")
+const input = ref<InstanceType<typeof TextInput> | null>(null)
+
+async function editPartial() {
+    partial.value = saved.value ? String(saved.value) : ""
+    editing.value = true
+    await nextTick()
+    input.value?.focus()
+}
+</script>
+
+<template>
+    <li class="py-3 space-y-2">
+        <div class="flex items-start gap-3">
+            <input
+                v-if="!isRefund"
+                :id="`saved-${charge.purchase_id}-${charge.closing_date}`"
+                type="checkbox"
+                class="checkbox mt-1"
+                :checked="isSaved"
+                :disabled="form.processing"
+                @change="save(isSaved ? 0 : charge.amount)"
+            />
+            <span v-else class="w-4 shrink-0" />
+
+            <label
+                :for="`saved-${charge.purchase_id}-${charge.closing_date}`"
+                class="min-w-0 flex-1"
+            >
+                <span class="block truncate font-medium">{{ charge.concept }}</span>
+                <span class="block text-small text-muted">
+                    {{ toShortDate(charge.date) }}
+                    <template v-if="isRefund"> · Devolución</template>
+                    <template v-else-if="isPartial">
+                        · guardado {{ toCurrency(saved) }}, faltan
+                        {{ toCurrency(amount - saved) }}</template
+                    >
+                </span>
+            </label>
+
+            <p
+                class="font-semibold"
+                :class="{ 'text-success': isRefund, 'text-muted': isSaved }"
+            >
+                {{ isRefund ? "+" : ""
+                }}{{ toCurrency(Math.abs(amount)) }}
+            </p>
+
+            <button
+                v-if="!isRefund && !editing"
+                type="button"
+                class="link text-note shrink-0"
+                @click="editPartial"
+            >
+                Parcial
+            </button>
+        </div>
+
+        <form
+            v-if="editing"
+            class="flex items-start gap-2 pl-7"
+            @submit.prevent="save(partial || 0)"
+        >
+            <div class="flex-1">
+                <TextInput
+                    ref="input"
+                    v-model="partial"
+                    type="number"
+                    inputmode="decimal"
+                    step="0.01"
+                    min="0"
+                    :max="amount"
+                    class="w-full"
+                    :aria-label="`Cuánto guardaste de ${charge.concept}`"
+                />
+                <InputError class="mt-1" :message="form.errors.amount" />
+            </div>
+            <button type="submit" class="btn is-primary" :disabled="form.processing">
+                Guardar
+            </button>
+            <button type="button" class="btn" @click="editing = false">
+                Cancelar
+            </button>
+        </form>
+        <InputError
+            v-if="!editing"
+            class="pl-7"
+            :message="form.errors.amount ?? form.errors.closing_date"
+        />
+    </li>
+</template>
