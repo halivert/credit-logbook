@@ -23,6 +23,10 @@ return [
     // Dates in reports and alerts
     'timezone' => env('SECURITY_TIMEZONE', 'America/Mexico_City'),
 
+    // Where to report a vulnerability, published in /.well-known/security.txt
+    // (RFC 9116). Without one, that page doesn't exist.
+    'contact' => env('SECURITY_CONTACT', env('PRIVACY_EMAIL')),
+
     'alerts' => [
         // Nobody is alerted without it
         'email' => env('SECURITY_ALERT_EMAIL'),
