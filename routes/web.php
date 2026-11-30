@@ -45,6 +45,21 @@ Route::get('/privacidad', fn () => Inertia::render('Privacy', [
     'email' => config('privacy.email'),
 ]))->name('privacy');
 
+// How to report a vulnerability (RFC 9116). Expires is required and must be
+// under a year away; made on each request, it never goes stale.
+Route::get('/.well-known/security.txt', function () {
+    abort_unless($contact = config('security.contact'), 404);
+
+    $lines = [
+        'Contact: '.(str_contains($contact, ':') ? $contact : "mailto:{$contact}"),
+        'Expires: '.now()->utc()->addMonths(6)->startOfDay()->format('Y-m-d\TH:i:s\Z'),
+        'Preferred-Languages: es, en',
+        'Canonical: '.url('/.well-known/security.txt'),
+    ];
+
+    return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+})->name('security.txt');
+
 // URLs in Spanish (without accents, they break when copied); route names
 // stay in English like the rest of the code.
 Route::resourceVerbs([
