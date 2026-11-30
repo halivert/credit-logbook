@@ -39,8 +39,17 @@ export type SavingCard = {
         closing_date: DateString
         due_date: DateString
         to_avoid_interest: Money
+        /** What's left to pay of it */
+        remaining: Money
     } | null
     next_closing_date: DateString
     /** What's still to pay: the owed closing's charges, then the next's */
     charges: SavingCharge[]
+}
+
+/** A savings pocket at the bank and how much it has now */
+export type Pocket = {
+    id: string
+    name: string
+    balance: Money
 }

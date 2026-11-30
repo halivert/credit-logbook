@@ -60,6 +60,7 @@ class SavingsController extends Controller
                     'closing_date' => $period['statement']->closing->toDateString(),
                     'due_date' => $period['statement']->due->toDateString(),
                     'to_avoid_interest' => Money::fromCents($period['statement']->toAvoidInterestCents),
+                    'remaining' => Money::fromCents($period['statement']->remainingCents),
                 ] : null,
                 'next_closing_date' => $period['statement']->nextClosing->toDateString(),
                 'charges' => $this->withSaved($period['current'], $period['statement']->closing, $saved)
@@ -78,6 +79,7 @@ class SavingsController extends Controller
             'missing' => Money::fromCents(
                 max(0, $chargedCents - $savedCents) + Money::toCents($replenish['total'])
             ),
+            'pockets' => $request->user()->pockets()->orderBy('created_at')->get(['id', 'name', 'balance']),
             'cards' => $cards,
             'charged' => Money::fromCents($chargedCents),
             'saved' => Money::fromCents($savedCents),

@@ -9,6 +9,8 @@ use App\Payments\Payment;
 use App\Payments\PaymentPolicy;
 use App\Purchases\Purchase;
 use App\Purchases\PurchasePolicy;
+use App\Savings\Pocket;
+use App\Savings\PocketPolicy;
 use App\Savings\Replenishment;
 use App\Savings\ReplenishmentPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
@@ -26,6 +28,7 @@ class AuthServiceProvider extends ServiceProvider
         Purchase::class => PurchasePolicy::class,
         Payment::class => PaymentPolicy::class,
         Replenishment::class => ReplenishmentPolicy::class,
+        Pocket::class => PocketPolicy::class,
     ];
 
     /**

@@ -7,6 +7,7 @@ use App\Invitations\InvitationController;
 use App\Payments\PaymentController;
 use App\Purchases\PurchaseController;
 use App\Reconciliations\ReconciliationController;
+use App\Savings\PocketController;
 use App\Savings\ReplenishmentController;
 use App\Savings\SavingsController;
 use Illuminate\Support\Facades\Route;
@@ -154,4 +155,16 @@ Route::middleware('auth')->group(function () {
 
     Route::delete('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'destroy'])
         ->name('replenishments.destroy');
+
+    /**
+     * Savings pockets and how much each has
+     */
+    Route::post('/guardado/apartados', [PocketController::class, 'store'])
+        ->name('pockets.store');
+
+    Route::put('/guardado/apartados/{pocket}', [PocketController::class, 'update'])
+        ->name('pockets.update');
+
+    Route::delete('/guardado/apartados/{pocket}', [PocketController::class, 'destroy'])
+        ->name('pockets.destroy');
 });
