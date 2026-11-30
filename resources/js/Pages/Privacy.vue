@@ -21,7 +21,7 @@ defineProps<{
             <header>
                 <h1 class="text-title">Aviso de privacidad</h1>
                 <p class="text-small text-muted">
-                    Última actualización: 28 de noviembre de 2026
+                    Última actualización: 30 de noviembre de 2026
                 </p>
             </header>
 
@@ -48,8 +48,8 @@ defineProps<{
                     <li>
                         Lo que anotas: el nombre de tus
                         tarjetas, su límite (guardado cifrado), sus días de
-                        corte y de pago, su tasa, y las compras, pagos y
-                        conciliaciones que registras.
+                        corte y de pago, su tasa, y las compras, pagos,
+                        conciliaciones y lo que marcas como guardado.
                     </li>
                     <li>
                         Seguridad: la dirección IP y el

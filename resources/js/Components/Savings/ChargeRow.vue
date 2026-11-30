@@ -23,11 +23,16 @@ const form = useForm({
     amount: "",
 })
 
-function save(value: number | string) {
+function save(value: number | string, checkbox?: HTMLInputElement) {
     form.amount = String(value)
     form.put(route("savings.update", props.charge.purchase_id), {
         preserveScroll: true,
         onSuccess: () => (editing.value = false),
+        // The browser already ticked it: when nothing was saved, the props
+        // don't change and Vue wouldn't untick it
+        onFinish: () => {
+            if (checkbox) checkbox.checked = isSaved.value
+        },
     })
 }
 
@@ -54,7 +59,12 @@ async function editPartial() {
                 class="checkbox mt-1"
                 :checked="isSaved"
                 :disabled="form.processing"
-                @change="save(isSaved ? 0 : charge.amount)"
+                @change="
+                    save(
+                        isSaved ? 0 : charge.amount,
+                        $event.target as HTMLInputElement,
+                    )
+                "
             />
             <span v-else class="w-4 shrink-0" />
 
