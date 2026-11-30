@@ -60,8 +60,10 @@ return [
     */
 
     'providers' => [
+        // Eloquent, but a missing account takes as long as an existing one
+        // (App\Auth\TimingSafeUserProvider)
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'timing-safe-eloquent',
             'model' => App\Models\User::class,
         ],
 

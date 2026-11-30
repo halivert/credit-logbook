@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Auth\TimingSafeUserProvider;
 use App\CreditCards\{CreditCard, CreditCardPolicy};
 use App\Payments\{Payment, PaymentPolicy};
 use App\Purchases\{Purchase, PurchasePolicy};
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\Auth;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -25,6 +27,10 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Missing accounts take as long as existing ones (user enumeration)
+        Auth::provider('timing-safe-eloquent', fn ($app, array $config) => new TimingSafeUserProvider(
+            $app['hash'],
+            $config['model'],
+        ));
     }
 }
