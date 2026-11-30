@@ -27,6 +27,7 @@ class Replenishment extends Model
 
     protected $casts = [
         'date' => 'date:Y-m-d',
+        'concept' => 'encrypted',
         'amount' => 'decimal:2',
         'repaid' => 'decimal:2',
         'repaid_at' => 'immutable_datetime',

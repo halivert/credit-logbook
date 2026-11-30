@@ -161,14 +161,42 @@ rsync -av tarjetero@tarjetero.halivert.dev:/home/tarjetero/backups/ ~/Respaldos/
 Para entrar como `tarjetero`, agrega tu llave SSH a ese usuario en Forge
 (*Server → SSH Keys*, eligiendo el usuario).
 
+### Respaldos cifrados
+
+Con `BACKUP_AGE_RECIPIENT`, cada respaldo se cifra con
+[age](https://age-encryption.org) y queda como `.sql.gz.age`. Se cifra con una
+llave pública; la privada nunca va al servidor, así que ni quien tome el
+servidor puede leer los respaldos.
+
+En tu computadora (una vez), crea las llaves y guarda la privada en tu gestor
+de contraseñas además del archivo:
+
+```sh
+age-keygen -o ~/.config/tarjetero/backup.key   # imprime la llave pública: age1...
+```
+
+En el servidor, instala age (`sudo apt install age`) y pon la llave pública en
+`BACKUP_AGE_RECIPIENT`. Sin la llave privada no hay forma de recuperar un
+respaldo: si la pierdes, crea otra y los respaldos anteriores dejan de servir.
+
 Para probarlo a mano y para restaurar (prueba restaurar al menos una vez):
 
 ```sh
 php artisan db:backup
-gunzip -c /home/tarjetero/backups/tarjetero-AAAA-MM-DD-HHMMSS.sql.gz | mysql -u tarjetero -p tarjetero
+# En tu computadora, después de copiarlo con rsync:
+age -d -i ~/.config/tarjetero/backup.key tarjetero-AAAA-MM-DD-HHMMSS.sql.gz.age | gunzip > respaldo.sql
+# Y en el servidor que lo restaura:
+mysql -u tarjetero -p tarjetero < respaldo.sql
 ```
 
-Sin la `APP_KEY`, el respaldo no sirve para el límite cifrado.
+### Datos cifrados con la `APP_KEY`
+
+Aparte del respaldo, la app guarda cifrados con la `APP_KEY` el nombre de las
+tarjetas y de los apartados, el concepto de compras, ajustes y lo por reponer,
+el límite de las tarjetas y el saldo de los apartados. Sin la `APP_KEY`, un
+respaldo restaurado no sirve para esos datos: guárdala también en tu gestor de
+contraseñas, nunca junto a los respaldos. Para cambiarla, pon la anterior en
+`APP_PREVIOUS_KEYS` para que lo ya cifrado se siga leyendo.
 
 ## 8. Monitoreo de seguridad
 

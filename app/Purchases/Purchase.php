@@ -30,6 +30,7 @@ class Purchase extends Model
     ];
 
     protected $casts = [
+        'concept' => 'encrypted',
         'date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
         'installment_count' => 'integer',

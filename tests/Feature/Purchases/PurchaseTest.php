@@ -237,7 +237,8 @@ class PurchaseTest extends TestCase
         $store(['concept' => 'Vacía', 'installment_amount' => '']);
         $store(['concept' => 'Del banco', 'installment_amount' => '333.33']);
 
-        $installment = fn (string $concept) => $this->creditCard->purchases()
+        // Concepts are encrypted: found here, not in SQL
+        $installment = fn (string $concept) => $this->creditCard->purchases()->get()
             ->where('concept', $concept)
             ->sole()
             ->getRawOriginal('installment_amount');
