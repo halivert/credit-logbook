@@ -5,6 +5,7 @@ use App\Purchases\PurchaseController;
 use App\Reconciliations\ReconciliationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
+use App\Http\Controllers\PricingController;
 use App\Invitations\InvitationController;
 use App\Payments\PaymentController;
 use App\Savings\SavingsController;
@@ -60,6 +61,9 @@ Route::get('/.well-known/security.txt', function () {
 
     return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
 })->name('security.txt');
+
+// Plans and prices, behind PRICING_PAGE until charging is ready
+Route::get('/precios', PricingController::class)->name('pricing');
 
 // URLs in Spanish (without accents, they break when copied); route names
 // stay in English like the rest of the code.

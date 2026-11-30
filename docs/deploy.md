@@ -40,6 +40,7 @@ Forge copia `.env.example`, que ya trae los valores de producción. En
 | `SECURITY_ALERT_EMAIL` | tu correo |
 | `PRIVACY_OWNER`, `PRIVACY_EMAIL` | tu nombre y un correo que revises |
 | `SECURITY_CONTACT` | opcional: correo para reportar vulnerabilidades en `/.well-known/security.txt`; si no, `PRIVACY_EMAIL` |
+| `PRICING_PAGE` | `false` hasta poder cobrar; `true` muestra `/precios` |
 | `APP_URL` | revisa que sea el dominio del sitio |
 
 **Guarda la `APP_KEY` en un gestor de contraseñas.** El límite de las tarjetas
