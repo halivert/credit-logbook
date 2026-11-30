@@ -47,6 +47,12 @@ const showingNavigationDropdown = ref(false)
                                 >
                                     Tarjetas
                                 </NavLink>
+                                <NavLink
+                                    :href="route('savings.index')"
+                                    :active="route().current('savings.index')"
+                                >
+                                    Guardado
+                                </NavLink>
                             </div>
                         </div>
 
@@ -119,6 +125,12 @@ const showingNavigationDropdown = ref(false)
                             :active="route().current('credit-cards.index')"
                         >
                             Tarjetas
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            :href="route('savings.index')"
+                            :active="route().current('savings.index')"
+                        >
+                            Guardado
                         </ResponsiveNavLink>
                     </div>
 

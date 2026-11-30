@@ -2,11 +2,10 @@
 
 namespace App\Reconciliations;
 
-use App\CreditCards\BillingCycle;
 use App\CreditCards\CreditCard;
+use App\CreditCards\PeriodCharges;
 use App\CreditCards\Statement;
 use App\Http\Controllers\Controller;
-use App\Purchases\Purchase;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -119,28 +118,15 @@ class ReconciliationController extends Controller
      */
     private function periodLines(CreditCard $creditCard, Statement $statement): Collection
     {
-        $cycle = $creditCard->billingCycle();
         $closing = $statement->closing;
-        $from = $cycle->lastClosing($closing->subDay())->addDay();
-        $range = [$from->toDateString(), $closing->toDateString()];
+        $range = [PeriodCharges::periodStart($creditCard->billingCycle(), $closing)->toDateString(), $closing->toDateString()];
 
-        $purchases = $creditCard->purchases()
-            ->whereNull('installment_count')
-            ->whereRaw('coalesce(applied_on, date) between ? and ?', $range)
-            ->get()
-            ->map(fn (Purchase $purchase) => [
-                'date' => $purchase->day()->toDateString(),
-                'concept' => $purchase->concept,
-                'amount' => (float) $purchase->amount,
-                'kind' => $purchase->is_refund ? 'refund' : 'purchase',
-            ]);
-
-        $installments = $creditCard->purchases()
-            ->whereNotNull('installment_count')
-            ->whereRaw('coalesce(applied_on, date) <= ?', [$closing->toDateString()])
-            ->get()
-            ->map(fn (Purchase $purchase) => $this->installmentLine($cycle, $purchase, $from, $closing))
-            ->filter();
+        $charges = PeriodCharges::of($creditCard, $closing)->map(fn (array $charge) => [
+            'date' => $charge['date'],
+            'concept' => $charge['concept'],
+            'amount' => Money::fromCents($charge['cents']),
+            'kind' => $charge['kind'],
+        ]);
 
         $adjustments = $creditCard->adjustments()
             ->whereBetween('date', $range)
@@ -162,32 +148,8 @@ class ReconciliationController extends Controller
                 'kind' => 'payment',
             ]);
 
-        return $purchases->concat($installments)->concat($adjustments)->concat($payments)
+        return $charges->concat($adjustments)->concat($payments)
             ->sortBy('date')
             ->values();
-    }
-
-    /**
-     * The installment a purchase billed at the closing, if any.
-     */
-    private function installmentLine(BillingCycle $cycle, Purchase $purchase, $from, $closing): ?array
-    {
-        $plan = $purchase->installmentPlan();
-        $before = min($cycle->closingsBetween($purchase->day(), $from->subDay()), $plan->count);
-        $after = min($cycle->closingsBetween($purchase->day(), $closing), $plan->count);
-
-        if ($after === $before) {
-            return null;
-        }
-
-        $cents = $plan->billedCents($after) - $plan->billedCents($before)
-            + ($before === 0 ? $plan->commissionCents : 0);
-
-        return [
-            'date' => $closing->toDateString(),
-            'concept' => "{$purchase->concept} · mensualidad {$after} de {$plan->count}",
-            'amount' => Money::fromCents($cents),
-            'kind' => 'installment',
-        ];
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
 use App\Invitations\InvitationController;
 use App\Payments\PaymentController;
+use App\Savings\SavingsController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -131,4 +132,13 @@ Route::middleware('auth')->group(function () {
             'create' => 'credit-cards.payments.create',
             'store' => 'credit-cards.payments.store',
         ]);
+
+    /**
+     * Savings: what's set aside to pay the cards
+     */
+    Route::get('/guardado', [SavingsController::class, 'index'])
+        ->name('savings.index');
+
+    Route::put('/guardado/{purchase}', [SavingsController::class, 'update'])
+        ->name('savings.update');
 });
