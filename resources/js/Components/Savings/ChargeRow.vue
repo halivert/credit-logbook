@@ -79,7 +79,12 @@ async function editPartial() {
                 :for="canMark ? `saved-${charge.purchase_id}-${charge.closing_date}` : undefined"
                 class="min-w-0 flex-1"
             >
-                <span class="block truncate font-medium">{{ charge.concept }}</span>
+                <!-- Saved in full: crossed out, what's left to save stands out -->
+                <span
+                    class="block truncate font-medium"
+                    :class="{ 'text-muted line-through': isSaved }"
+                    >{{ charge.concept }}</span
+                >
                 <span class="block text-small text-muted">
                     {{ toShortDate(charge.date) }}
                     <template v-if="charge.card_name">
@@ -99,7 +104,7 @@ async function editPartial() {
 
             <p
                 class="font-semibold"
-                :class="{ 'text-success': isRefund, 'text-muted': isSaved }"
+                :class="{ 'text-success': isRefund, 'text-muted line-through': isSaved }"
             >
                 {{ isRefund ? "+" : ""
                 }}{{ toCurrency(Math.abs(amount)) }}
