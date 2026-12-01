@@ -76,7 +76,9 @@ function deletePurchase(purchase: Purchase) {
                     </Link>
                 </div>
 
+                <!-- Nothing to do there on a read-only card -->
                 <Link
+                    v-if="!readOnly"
                     :href="route('credit-cards.reconciliation.show', creditCard)"
                     class="block text-center link"
                 >
