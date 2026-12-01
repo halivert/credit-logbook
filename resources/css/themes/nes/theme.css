@@ -103,6 +103,9 @@
         @apply bg-page text-ink font-sans text-body;
         /* VT323 runs small; size it by x-height instead of bumping every size */
         font-size-adjust: 0.6;
+        /* A long word or string without spaces wraps instead of spilling
+           out of its box */
+        overflow-wrap: break-word;
     }
 
     h1,

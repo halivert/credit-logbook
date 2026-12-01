@@ -52,7 +52,7 @@ const paymentState = computed<PaymentState>(() => {
 
 <template>
     <div>
-        <p v-if="showName" class="mb-3 text-large">{{ creditCard.name }}</p>
+        <p v-if="showName" class="mb-3 text-large truncate">{{ creditCard.name }}</p>
 
         <p class="text-note text-muted">
             {{ overLimit ? "Excedido" : "Disponible" }}
