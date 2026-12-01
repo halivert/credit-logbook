@@ -4,6 +4,7 @@ import { Head, Link } from "@inertiajs/vue3"
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import CreditCardSummary from "@/Components/CreditCards/CreditCardSummary.vue"
 import Pagination from "@/Components/Pagination.vue"
+import LockIcon from "@/Components/Icons/LockIcon.vue"
 
 defineProps<{
     creditCards: LengthAwarePaginator<CreditCard>
@@ -36,13 +37,15 @@ defineProps<{
                             :href="route('credit-cards.show', creditCard)"
                             class="card is-compact is-link block h-full"
                         >
-                            <CreditCardSummary :credit-card="creditCard" />
+                            <!-- Over the plan's limit: said before anything else -->
                             <p
                                 v-if="creditCard.read_only"
-                                class="mt-2 text-note text-warning"
+                                class="notice is-warning mb-3 flex items-center gap-2 py-1"
                             >
+                                <LockIcon class="size-4 shrink-0" />
                                 Solo lectura
                             </p>
+                            <CreditCardSummary :credit-card="creditCard" />
                         </Link>
                     </li>
                 </ul>
