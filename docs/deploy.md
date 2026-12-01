@@ -18,10 +18,11 @@ Al crear el servidor en Forge:
 ## 2. Sitio
 
 1. Crea el sitio `tarjetero.halivert.dev`, conectado a este repositorio,
-   rama `main`, con *web directory* `/public` y **Website isolation** con el
-   usuario `tarjetero`: corre con su propio usuario de Linux y vive en
-   `/home/tarjetero/tarjetero.halivert.dev`. Las rutas de esta guía asumen
-   eso.
+   rama `main`, con *web directory* `/public`, **Website isolation** con el
+   usuario `tarjetero` y **zero downtime deployments**: corre con su propio
+   usuario de Linux, vive en `/home/tarjetero/tarjetero.halivert.dev` y la
+   versión activa está en `current/` dentro de esa carpeta. Las rutas de esta
+   guía asumen eso.
 2. **SSL**: emite el certificado de Let's Encrypt y activa la redirección de
    HTTP a HTTPS.
 3. **Database**: crea la base `tarjetero` y un usuario solo para ella.
@@ -40,41 +41,70 @@ Forge copia `.env.example`, que ya trae los valores de producción. En
 | `SECURITY_ALERT_EMAIL` | tu correo |
 | `PRIVACY_OWNER`, `PRIVACY_EMAIL` | tu nombre y un correo que revises |
 | `SECURITY_CONTACT` | opcional: correo para reportar vulnerabilidades en `/.well-known/security.txt`; si no, `PRIVACY_EMAIL` |
+| `BACKUP_AGE_RECIPIENT` | tu llave pública de age (ver "Respaldos cifrados") |
 | `APP_URL` | revisa que sea el dominio del sitio |
 
-**Guarda la `APP_KEY` en un gestor de contraseñas.** El límite de las tarjetas
-se guarda cifrado con ella: si se pierde, no se puede recuperar ni desde un
-respaldo.
+**Guarda la `APP_KEY` en un gestor de contraseñas.** Los nombres, conceptos,
+límites y saldos se guardan cifrados con ella: si se pierde, no se pueden
+recuperar ni desde un respaldo (ver "Datos cifrados con la `APP_KEY`").
 
-Si pones Cloudflare (u otro proxy) delante, agrega `TRUSTED_PROXIES` con sus
-rangos de IP para que Laravel vea las peticiones como HTTPS.
+Opcionales, con un valor por omisión que normalmente sirve:
+
+| Variable | Para qué |
+|---|---|
+| `TRUSTED_PROXIES` | si pones Cloudflare (u otro proxy) delante: sus rangos de IP, para que Laravel vea las peticiones como HTTPS |
+| `BACKUP_PATH`, `BACKUP_KEEP_DAYS` | dónde y cuántos días se guardan los respaldos (ver "Respaldos") |
+| `SECURITY_TIMEZONE` | zona horaria de los reportes y alertas de seguridad (`America/Mexico_City`) |
+| `SECURITY_LOGIN_IP_MAX_FAILURES`, `SECURITY_LOGIN_IP_DECAY_MINUTES` | límite de inicios de sesión fallidos por IP (ver "Monitoreo de seguridad") |
+| `SECURITY_ALERT_MINIMUM`, `SECURITY_ALERT_MULTIPLIER` | cuándo manda alerta de intentos sospechosos |
+
+Si cambias el `.env` sin desplegar, corre `php artisan optimize` en
+`current/` para que Laravel lo vea.
 
 ## 4. Script de despliegue
 
-En *Deployments › Deploy Script*:
+En *Deployments › Deploy Script*, con las macros de *zero downtime*:
 
 ```sh
-set -e
-cd $FORGE_SITE_PATH
+$CREATE_RELEASE()
 
-git pull origin $FORGE_SITE_BRANCH
+cd $FORGE_RELEASE_DIRECTORY
 
-$FORGE_COMPOSER install --no-dev --no-interaction --prefer-dist --classmap-authoritative
+$FORGE_COMPOSER install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
 npm ci
 npm run build
 
+$FORGE_PHP artisan optimize
+$FORGE_PHP artisan storage:link
 $FORGE_PHP artisan migrate --force
 
-$FORGE_PHP artisan optimize
+$ACTIVATE_RELEASE()
 
-( flock -w 10 9 || exit 1
-    echo 'Restarting FPM...'; sudo -S service $FORGE_PHP_FPM reload ) 9>/tmp/fpmlock
-
-$FORGE_PHP artisan queue:restart
+$RESTART_QUEUES()
 ```
 
-Si usas *zero downtime deployments*, conserva las macros que pone Forge.
+Cada despliegue se arma en una carpeta nueva de `releases/` mientras la
+versión anterior sigue atendiendo; `$ACTIVATE_RELEASE()` cambia `current/` a
+la nueva. El `.env` y `storage/` se comparten entre versiones.
+
+**Las migraciones corren antes de activar**, con la versión anterior todavía
+atendiendo. Casi siempre da igual (agregan tablas o columnas que el código
+anterior ignora), pero una migración que cambia datos que el código anterior
+lee o escribe necesita **modo mantenimiento** en ese despliegue. Agrega
+`down` antes de migrar y `up` después de activar, y quítalos al terminar:
+
+```sh
+$FORGE_PHP artisan down --retry=60
+$FORGE_PHP artisan migrate --force
+
+$ACTIVATE_RELEASE()
+
+$FORGE_PHP artisan up
+```
+
+Como `storage/` es compartido, `down` también apaga la versión que está
+atendiendo: quien entre ve la página de "Volvemos en un momento" (503).
 
 ### Correo
 
@@ -120,8 +150,8 @@ SPF; si un día usas dos proveedores, inclúyelos en el mismo.
 - *Scheduler*: cada minuto, usuario `tarjetero` (el del sitio aislado), con la ruta completa (el cron
   no corre desde la carpeta del sitio; sin ella falla con *Could not open
   input file: artisan*):
-  `php8.4 /home/tarjetero/tarjetero.halivert.dev/artisan schedule:run`
-  (con *zero downtime deployments*, `…/current/artisan`). Corre los
+  `php8.4 /home/tarjetero/tarjetero.halivert.dev/current/artisan schedule:run`
+  (con `current/`, la versión activa). Corre los
   respaldos, la limpieza de eventos de seguridad viejos y las alertas.
 
 ## 6. Usuarios
@@ -130,7 +160,7 @@ Con `REGISTRATION=false` nadie puede registrarse solo. Las cuentas se crean
 por SSH con una invitación, que no necesita correo:
 
 ```sh
-cd /home/tarjetero/tarjetero.halivert.dev
+cd /home/tarjetero/tarjetero.halivert.dev/current
 php artisan user:invite ana@example.com "Ana" --founder
 ```
 
@@ -197,6 +227,23 @@ el límite de las tarjetas y el saldo de los apartados. Sin la `APP_KEY`, un
 respaldo restaurado no sirve para esos datos: guárdala también en tu gestor de
 contraseñas, nunca junto a los respaldos. Para cambiarla, pon la anterior en
 `APP_PREVIOUS_KEYS` para que lo ya cifrado se siga leyendo.
+
+### Desplegar el cifrado (una vez)
+
+La migración `encrypt_personal_text` cifra lo que ya existe. Mientras corre,
+la versión anterior leería texto cifrado y escribiría texto sin cifrar que la
+nueva no podría leer, así que ese despliegue va en modo mantenimiento:
+
+1. Instala age en el servidor y pon `BACKUP_AGE_RECIPIENT` (arriba).
+2. Respalda a mano y copia el respaldo a tu computadora:
+   `cd …/current && php artisan db:backup`, y luego el `rsync` de arriba.
+3. Revisa que la `APP_KEY` de `.env` esté en tu gestor de contraseñas.
+4. Agrega `down` y `up` al script (ver "Script de despliegue") y despliega.
+5. Entra y revisa que se vean los nombres de tus tarjetas y los conceptos.
+6. Quita `down` y `up` del script.
+
+Si algo sale mal, `php artisan migrate:rollback` en `current/` descifra todo
+con la misma `APP_KEY`.
 
 ## 8. Monitoreo de seguridad
 
