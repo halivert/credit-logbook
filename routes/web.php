@@ -1,12 +1,13 @@
 <?php
 
 use App\CreditCards\CreditCardController;
-use App\Purchases\PurchaseController;
-use App\Reconciliations\ReconciliationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
 use App\Invitations\InvitationController;
 use App\Payments\PaymentController;
+use App\Purchases\PurchaseController;
+use App\Reconciliations\ReconciliationController;
+use App\Savings\ReplenishmentController;
 use App\Savings\SavingsController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -141,4 +142,16 @@ Route::middleware('auth')->group(function () {
 
     Route::put('/guardado/{purchase}', [SavingsController::class, 'update'])
         ->name('savings.update');
+
+    /**
+     * Owed to the savings pockets without a card charge
+     */
+    Route::post('/guardado/por-reponer', [ReplenishmentController::class, 'store'])
+        ->name('replenishments.store');
+
+    Route::put('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'update'])
+        ->name('replenishments.update');
+
+    Route::delete('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'destroy'])
+        ->name('replenishments.destroy');
 });

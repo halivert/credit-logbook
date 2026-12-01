@@ -9,11 +9,31 @@ export type SavingCharge = {
     kind: "purchase" | "refund" | "installment"
     amount: Money
     saved: Money
+    /** On the list to put back, where it was charged */
+    card_name?: string
+    /** Its card is over the plan's limit: seen, not marked */
+    read_only?: boolean
 }
+
+/** Taken from the savings pockets without a card charge */
+export type Replenishment = {
+    id: string
+    date: DateString
+    concept: string
+    amount: Money
+    repaid: Money
+}
+
+/** Put back in full, kept as history: it can still be unticked */
+export type Replenished =
+    | (SavingCharge & { repaid_at: DateString })
+    | (Replenishment & { repaid_at: DateString })
 
 export type SavingCard = {
     id: string
     name: string
+    /** Over the plan's limit: seen, not marked */
+    read_only: boolean
     /** The latest closing, while it isn't paid */
     owed: {
         closing_date: DateString

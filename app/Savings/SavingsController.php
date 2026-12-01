@@ -6,6 +6,7 @@ use App\CreditCards\BillingCycle;
 use App\CreditCards\CreditCard;
 use App\CreditCards\PeriodCharges;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Purchases\Purchase;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,7 @@ class SavingsController extends Controller
     public function index(Request $request): Response
     {
         $creditCards = $request->user()->creditCards()->orderBy('created_at')->get();
+        $writable = $request->user()->writableCreditCardIds();
 
         $periods = $creditCards->map(function (CreditCard $creditCard) {
             $statement = $creditCard->statement();
@@ -52,6 +54,8 @@ class SavingsController extends Controller
             ->map(fn (array $period) => [
                 'id' => $period['creditCard']->id,
                 'name' => $period['creditCard']->name,
+                // Over the plan's limit: seen, not marked
+                'read_only' => $writable !== null && ! $writable->contains($period['creditCard']->id),
                 'owed' => $period['owed'] ? [
                     'closing_date' => $period['statement']->closing->toDateString(),
                     'due_date' => $period['statement']->due->toDateString(),
@@ -66,13 +70,20 @@ class SavingsController extends Controller
 
         $chargedCents = $this->totalCents($cards, 'amount');
         $savedCents = $this->totalCents($cards, 'saved');
+        $replenish = $this->replenish($request->user());
 
         return Inertia::render('Savings/Index', [
+            'replenish' => $replenish,
+            // What the cards are missing, and what the pockets are
+            'missing' => Money::fromCents(
+                max(0, $chargedCents - $savedCents) + Money::toCents($replenish['total'])
+            ),
             'cards' => $cards,
             'charged' => Money::fromCents($chargedCents),
             'saved' => Money::fromCents($savedCents),
             'base' => Money::fromCents($this->totalCents($cards, 'amount', 'installment')),
             'difference' => Money::fromCents($savedCents - $chargedCents),
+            'cardLimit' => $request->user()->plan()->cardLimit(),
         ]);
     }
 
@@ -82,7 +93,8 @@ class SavingsController extends Controller
      */
     public function update(Request $request, Purchase $purchase): RedirectResponse
     {
-        $this->authorize('view', $purchase);
+        // A read-only card can't be marked either
+        $this->authorize('update', $purchase);
 
         $validated = $request->validate([
             'closing_date' => ['required', 'date_format:Y-m-d'],
@@ -110,16 +122,79 @@ class SavingsController extends Controller
             ]);
         }
 
-        if ($cents === 0) {
-            $purchase->savings()->whereDate('closing_date', $closing)->delete();
-        } else {
-            $purchase->savings()->updateOrCreate(
-                ['closing_date' => $closing->toDateString()],
-                ['amount' => Money::fromCents($cents)],
-            );
-        }
+        // Unmarked it stays at 0: the card keeps counting from its first
+        // closing marked
+        $purchase->savings()->updateOrCreate(
+            ['closing_date' => $closing->toDateString()],
+            [
+                'amount' => Money::fromCents($cents),
+                // The closing was paid without it: it's put back
+                'replenished_at' => $cents > 0 && $closing->lte(PaidClosingCharges::lastPaid($creditCard)) ? now() : null,
+            ],
+        );
 
         return back();
+    }
+
+    /**
+     * Owed to the savings pockets: what paid closings charged that wasn't
+     * saved, and what was taken from them without a card. What's put back
+     * in full goes to the history, where it can still be unticked.
+     */
+    private function replenish(User $user): array
+    {
+        $charges = PaidClosingCharges::of($user);
+
+        $owedCharges = $charges->filter(fn (array $charge) => $charge['saved_cents'] < $charge['cents']);
+
+        $manual = $user->replenishments()->orderBy('date')->get();
+        $owedManual = $manual->whereNull('repaid_at');
+
+        $cents = $owedCharges->sum(fn (array $charge) => $charge['cents'] - $charge['saved_cents'])
+            + $owedManual->sum(fn (Replenishment $item) => Money::toCents($item->amount) - Money::toCents($item->repaid));
+
+        $history = $charges
+            ->filter(fn (array $charge) => $charge['replenished_at'] && $charge['saved_cents'] >= $charge['cents'])
+            ->map(fn (array $charge) => [...$this->replenishCharge($charge), 'repaid_at' => $charge['replenished_at']])
+            ->concat($manual->whereNotNull('repaid_at')->map(fn (Replenishment $item) => [
+                ...$this->replenishManual($item),
+                'repaid_at' => $item->repaid_at,
+            ]))
+            ->sortByDesc('repaid_at')
+            ->map(fn (array $item) => [...$item, 'repaid_at' => $item['repaid_at']->toDateString()]);
+
+        return [
+            'charges' => $owedCharges->map(fn (array $charge) => $this->replenishCharge($charge))->values(),
+            'manual' => $owedManual->map(fn (Replenishment $item) => $this->replenishManual($item))->values(),
+            'history' => $history->values(),
+            'total' => Money::fromCents($cents),
+        ];
+    }
+
+    private function replenishCharge(array $charge): array
+    {
+        return [
+            'purchase_id' => $charge['purchase_id'],
+            'closing_date' => $charge['closing_date'],
+            'date' => $charge['date'],
+            'concept' => $charge['concept'],
+            'kind' => $charge['kind'],
+            'card_name' => $charge['card_name'],
+            'read_only' => $charge['read_only'],
+            'amount' => Money::fromCents($charge['cents']),
+            'saved' => Money::fromCents($charge['saved_cents']),
+        ];
+    }
+
+    private function replenishManual(Replenishment $item): array
+    {
+        return [
+            'id' => $item->id,
+            'date' => $item->date->toDateString(),
+            'concept' => $item->concept,
+            'amount' => $item->amount,
+            'repaid' => $item->repaid,
+        ];
     }
 
     /**
