@@ -12,6 +12,8 @@ const props = defineProps<{
     url?: string
     /** In the history: when it was put back in full */
     repaidAt?: string
+    /** Only shown, as in a tour: its state, nothing to change */
+    readonly?: boolean
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
@@ -64,7 +66,7 @@ async function editPartial() {
                 type="checkbox"
                 class="checkbox mt-1"
                 :checked="isSaved"
-                :disabled="form.processing"
+                :disabled="form.processing || readonly"
                 @change="
                     save(
                         isSaved ? 0 : charge.amount,
@@ -111,7 +113,7 @@ async function editPartial() {
             </p>
 
             <button
-                v-if="canMark && !editing"
+                v-if="canMark && !editing && !readonly"
                 type="button"
                 class="link text-note shrink-0"
                 @click="editPartial"

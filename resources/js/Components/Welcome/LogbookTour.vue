@@ -4,8 +4,7 @@ import { computed, ref } from "vue"
 import { today, useFormat } from "@/format"
 import CreditCardSummary from "@/Components/CreditCards/CreditCardSummary.vue"
 import PurchaseRow from "@/Components/CreditCards/PurchaseRow.vue"
-import PrimaryButton from "@/Components/PrimaryButton.vue"
-import SecondaryButton from "@/Components/SecondaryButton.vue"
+import TourSteps, { type TourStep } from "@/Components/Tour/TourSteps.vue"
 
 /**
  * A guided tour of one card through a billing cycle, with the components of
@@ -73,11 +72,7 @@ const supermarket = purchase("Súper", day(-27), 1240.5)
 const gas = purchase("Gasolina", day(-23), 800)
 const restaurant = purchase("Restaurante", day(-12), 650)
 
-type Step = {
-    /** Short, for the menu */
-    label: string
-    title: string
-    text: string
+type Step = TourStep & {
     used: number
     statement: Statement
     purchases: Purchase[]
@@ -156,7 +151,6 @@ const steps: Step[] = [
 
 const current = ref(0)
 const step = computed(() => steps[current.value])
-const isLast = computed(() => current.value === steps.length - 1)
 
 const creditCard = computed<CreditCard>(() => ({
     id: "tour",
@@ -176,95 +170,39 @@ const creditCard = computed<CreditCard>(() => ({
     created_at: "",
     updated_at: "",
 }))
-
-function next() {
-    current.value = isLast.value ? 0 : current.value + 1
-}
 </script>
 
 <template>
-    <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <div class="card is-compact space-y-5">
-            <div
-                class="card has-title is-compact"
-                role="radiogroup"
-                aria-labelledby="tour-title"
-            >
-                <p id="tour-title" class="card-title">Paso</p>
+    <TourSteps v-model="current" :steps="steps">
+        <section class="card is-compact">
+            <CreditCardSummary :credit-card="creditCard" />
+        </section>
 
-                <div class="flex flex-col gap-3">
-                    <label
-                        v-for="(s, index) in steps"
-                        :key="s.label"
-                        class="text-large"
-                    >
-                        <input
-                            type="radio"
-                            class="choice"
-                            name="tour-step"
-                            :value="index"
-                            v-model="current"
-                        />
-                        <span>{{ s.label }}</span>
-                    </label>
-                </div>
-            </div>
+        <section v-if="step.installmentPurchases.length">
+            <h3 class="mb-3 section-label text-body">A meses</h3>
+            <ul class="card is-list">
+                <PurchaseRow
+                    v-for="p in step.installmentPurchases"
+                    :key="p.id"
+                    :purchase="p"
+                    readonly
+                />
+            </ul>
+        </section>
 
-            <div class="reading" aria-live="polite">
-                <h3 class="text-large">
-                    {{ current + 1 }}. {{ step.title }}
-                </h3>
-                <p class="mt-1 text-body text-muted">
-                    {{ step.text }}
-                </p>
-            </div>
-
-            <div class="actions">
-                <SecondaryButton
-                    :disabled="current === 0"
-                    @click="current--"
-                    >Anterior</SecondaryButton
-                >
-                <PrimaryButton type="button" @click="next">
-                    {{ isLast ? "Otra vez" : "Siguiente" }}
-                </PrimaryButton>
-            </div>
-        </div>
-
-        <div class="space-y-6">
-            <section class="card is-compact">
-                <CreditCardSummary :credit-card="creditCard" />
-            </section>
-
-            <section v-if="step.installmentPurchases.length">
-                <h3 class="mb-3 section-label text-body">A meses</h3>
-                <ul class="card is-list">
-                    <PurchaseRow
-                        v-for="p in step.installmentPurchases"
-                        :key="p.id"
-                        :purchase="p"
-                        readonly
-                    />
-                </ul>
-            </section>
-
-            <section>
-                <h3 class="mb-3 section-label text-body">Compras</h3>
-                <ul v-if="step.purchases.length" class="card is-list">
-                    <PurchaseRow
-                        v-for="p in step.purchases"
-                        :key="p.id"
-                        :purchase="p"
-                        readonly
-                    />
-                </ul>
-                <p
-                    v-else
-                    class="card is-empty text-center text-small text-muted"
-                >
-                    Aún no hay compras en esta tarjeta.
-                </p>
-            </section>
-        </div>
-    </div>
+        <section>
+            <h3 class="mb-3 section-label text-body">Compras</h3>
+            <ul v-if="step.purchases.length" class="card is-list">
+                <PurchaseRow
+                    v-for="p in step.purchases"
+                    :key="p.id"
+                    :purchase="p"
+                    readonly
+                />
+            </ul>
+            <p v-else class="card is-empty text-center text-small text-muted">
+                Aún no hay compras en esta tarjeta.
+            </p>
+        </section>
+    </TourSteps>
 </template>

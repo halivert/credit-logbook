@@ -10,6 +10,8 @@ import TrashIcon from "@/Components/Icons/TrashIcon.vue"
 
 const props = defineProps<{
     pocket: Pocket
+    /** Only shown, as in a tour */
+    readonly?: boolean
 }>()
 
 const { toCurrency } = useFormat()
@@ -89,7 +91,7 @@ function destroy() {
                 </p>
             </div>
             <p class="font-semibold">{{ toCurrency(pocket.balance) }}</p>
-            <div class="actions is-compact flex-nowrap shrink-0">
+            <div v-if="!readonly" class="actions is-compact flex-nowrap shrink-0">
                 <button type="button" class="btn is-icon" @click="edit">
                     <PencilIcon class="size-4" />
                     <span class="sr-only">Actualizar {{ pocket.name }}</span>
