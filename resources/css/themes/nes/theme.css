@@ -59,6 +59,8 @@
     --leading-hero: 1;
 
     --px-border: url('data:image/svg+xml;utf8,<svg version="1.1" width="5" height="5" xmlns="http://www.w3.org/2000/svg"><path d="M2 1 h1 v1 h-1 z M1 2 h1 v1 h-1 z M3 2 h1 v1 h-1 z M2 3 h1 v1 h-1 z" fill="rgb(33,37,41)" /></svg>');
+    /* Pixel art check for a ticked .checkbox, in the color of the surface */
+    --check-mark: url('data:image/svg+xml;utf8,<svg version="1.1" width="6" height="6" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><path d="M5 1h1v1h-1z M0 2h1v1h-1z M4 2h1v1h-1z M1 3h1v1h-1z M3 3h1v1h-1z M2 4h1v1h-1z" fill="rgb(255,255,255)" /></svg>');
 }
 @media (prefers-color-scheme: dark) {
     :root {
@@ -77,6 +79,8 @@
         --error: 231 110 85;
 
         --px-border: url('data:image/svg+xml;utf8,<svg version="1.1" width="5" height="5" xmlns="http://www.w3.org/2000/svg"><path d="M2 1 h1 v1 h-1 z M1 2 h1 v1 h-1 z M3 2 h1 v1 h-1 z M2 3 h1 v1 h-1 z" fill="rgb(255,255,255)" /></svg>');
+        /* Pixel art check for a ticked .checkbox, in the color of the surface */
+        --check-mark: url('data:image/svg+xml;utf8,<svg version="1.1" width="6" height="6" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><path d="M5 1h1v1h-1z M0 2h1v1h-1z M4 2h1v1h-1z M1 3h1v1h-1z M3 3h1v1h-1z M2 4h1v1h-1z" fill="rgb(33,37,41)" /></svg>');
     }
 }
 
@@ -252,9 +256,14 @@
         background-color: rgb(var(--surface));
     }
 
+    /* Ticked: filled green with a check, seen by its shape and not only
+       its color */
     .checkbox:checked {
-        box-shadow: inset 0 0 0 3px rgb(var(--surface));
-        background-color: rgb(var(--primary));
+        border-color: rgb(var(--success));
+        background-color: rgb(var(--success));
+        background-image: var(--check-mark);
+        background-size: 100% 100%;
+        background-repeat: no-repeat;
     }
 
     /* NES.css draws the radio arrow in currentColor */
