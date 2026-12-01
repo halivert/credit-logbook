@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Money } from "@/types"
 import type {
+    Replenished,
     Replenishment,
     SavingCard,
     SavingCharge,
@@ -12,6 +13,7 @@ import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import ChargeRow from "@/Components/Savings/ChargeRow.vue"
 import AddReplenishment from "@/Components/Savings/AddReplenishment.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
+import ReadOnlyNotice from "@/Components/CreditCards/ReadOnlyNotice.vue"
 
 const props = defineProps<{
     /** Each card closes on its own day: what's still to pay on it */
@@ -22,12 +24,17 @@ const props = defineProps<{
     base: Money
     /** saved − charged: negative is missing, positive left over */
     difference: Money
+    cardLimit: number | null
+    /** What the cards are missing plus what the pockets are */
+    missing: Money
     /** Owed to the savings pockets */
     replenish: {
         /** Past closings' charges that weren't saved in full */
         charges: SavingCharge[]
         /** Taken from the pockets without a card */
         manual: Replenishment[]
+        /** Put back in full, latest first */
+        history: Replenished[]
         total: Money
     }
 }>()
@@ -35,11 +42,6 @@ const props = defineProps<{
 const { toCurrency, toShortDate } = useFormat()
 
 const difference = computed(() => Number(props.difference))
-
-// Both what the cards and the pockets are missing
-const totalMissing = computed(
-    () => Math.max(0, -difference.value) + Number(props.replenish.total),
-)
 
 // What's taken by hand is marked like a charge: put back all of it or part
 function asCharge(item: Replenishment): SavingCharge {
@@ -52,6 +54,12 @@ function asCharge(item: Replenishment): SavingCharge {
         amount: item.amount,
         saved: item.repaid,
     }
+}
+
+function isManual(item: Replenished): item is Replenishment & {
+    repaid_at: string
+} {
+    return "id" in item
 }
 
 function destroy(item: Replenishment) {
@@ -130,11 +138,15 @@ function destroy(item: Replenishment) {
                                 {{ toShortDate(card.next_closing_date) }}
                             </p>
                         </header>
+                        <ReadOnlyNotice
+                            v-if="card.read_only"
+                            :card-limit="cardLimit"
+                        />
                         <ul v-if="card.charges.length" class="card is-list">
                             <ChargeRow
                                 v-for="charge in card.charges"
                                 :key="`${charge.purchase_id}-${charge.closing_date}`"
-                                :charge="charge"
+                                :charge="{ ...charge, read_only: card.read_only }"
                             />
                         </ul>
                         <p v-else class="card is-empty text-small text-muted">
@@ -172,7 +184,7 @@ function destroy(item: Replenishment) {
                                 Falta en total
                             </dt>
                             <dd class="text-large">
-                                {{ toCurrency(totalMissing) }}
+                                {{ toCurrency(missing) }}
                             </dd>
                         </div>
                     </dl>
@@ -209,6 +221,34 @@ function destroy(item: Replenishment) {
                     <p v-else class="card is-empty text-center text-small text-muted">
                         Nada por reponer.
                     </p>
+
+                    <details v-if="replenish.history.length" class="space-y-2">
+                        <summary class="section-label text-small px-1">
+                            Ya repuesto ({{ replenish.history.length }})
+                        </summary>
+                        <p class="text-note text-muted px-1">
+                            Si marcaste algo por error, desmárcalo y regresa a
+                            por reponer.
+                        </p>
+                        <ul class="card is-list">
+                            <template
+                                v-for="item in replenish.history"
+                                :key="isManual(item) ? item.id : `${item.purchase_id}-${item.closing_date}`"
+                            >
+                                <ChargeRow
+                                    v-if="isManual(item)"
+                                    :charge="asCharge(item)"
+                                    :url="route('replenishments.update', item.id)"
+                                    :repaid-at="item.repaid_at"
+                                />
+                                <ChargeRow
+                                    v-else
+                                    :charge="item"
+                                    :repaid-at="item.repaid_at"
+                                />
+                            </template>
+                        </ul>
+                    </details>
 
                     <AddReplenishment />
                 </section>

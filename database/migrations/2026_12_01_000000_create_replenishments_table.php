@@ -18,6 +18,8 @@ return new class extends Migration
             $table->decimal('amount', 19, 4);
             // Put back so far, up to the amount
             $table->decimal('repaid', 19, 4)->default(0);
+            // When it was put back in full; it stays as history
+            $table->timestamp('repaid_at', 3)->nullable();
             $table->timestamps(3);
 
             $table->index(['user_id', 'date']);

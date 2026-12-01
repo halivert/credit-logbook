@@ -28,7 +28,8 @@ class ReplenishmentController extends Controller
     }
 
     /**
-     * How much is put back so far; all of it takes it off the list.
+     * How much is put back so far; all of it takes it off the list, to the
+     * history. Less than all brings it back.
      */
     public function update(Request $request, Replenishment $replenishment): RedirectResponse
     {
@@ -47,7 +48,10 @@ class ReplenishmentController extends Controller
             ]);
         }
 
-        $replenishment->update(['repaid' => Money::fromCents($cents)]);
+        $replenishment->update([
+            'repaid' => Money::fromCents($cents),
+            'repaid_at' => $cents === $owed ? ($replenishment->repaid_at ?? now()) : null,
+        ]);
 
         return back();
     }

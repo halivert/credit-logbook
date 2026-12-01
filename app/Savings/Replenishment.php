@@ -22,12 +22,14 @@ class Replenishment extends Model
         'concept',
         'amount',
         'repaid',
+        'repaid_at',
     ];
 
     protected $casts = [
         'date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
         'repaid' => 'decimal:2',
+        'repaid_at' => 'immutable_datetime',
     ];
 
     protected static function newFactory(): Factory
