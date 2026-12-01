@@ -10,8 +10,6 @@ import TrashIcon from "@/Components/Icons/TrashIcon.vue"
 
 const props = defineProps<{
     pocket: Pocket
-    /** The part of each payment it pays, 0 to 1 */
-    share: number
 }>()
 
 const { toCurrency } = useFormat()
@@ -87,7 +85,7 @@ function destroy() {
             <div class="min-w-0 flex-1">
                 <p class="truncate font-medium">{{ pocket.name }}</p>
                 <p class="text-small text-muted">
-                    Paga el {{ Math.round(share * 100) }}%
+                    Paga el {{ Math.round(pocket.share * 100) }}%
                 </p>
             </div>
             <p class="font-semibold">{{ toCurrency(pocket.balance) }}</p>

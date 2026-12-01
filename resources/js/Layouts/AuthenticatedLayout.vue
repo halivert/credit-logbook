@@ -53,6 +53,12 @@ const showingNavigationDropdown = ref(false)
                                 >
                                     Guardado
                                 </NavLink>
+                                <NavLink
+                                    :href="route('dispersion.index')"
+                                    :active="route().current('dispersion.index')"
+                                >
+                                    Dispersión
+                                </NavLink>
                             </div>
                         </div>
 
@@ -131,6 +137,12 @@ const showingNavigationDropdown = ref(false)
                             :active="route().current('savings.index')"
                         >
                             Guardado
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            :href="route('dispersion.index')"
+                            :active="route().current('dispersion.index')"
+                        >
+                            Dispersión
                         </ResponsiveNavLink>
                     </div>
 

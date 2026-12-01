@@ -52,4 +52,6 @@ export type Pocket = {
     id: string
     name: string
     balance: Money
+    /** The part of each payment it pays, 0 to 1 */
+    share: number
 }

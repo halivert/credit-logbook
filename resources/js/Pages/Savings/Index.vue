@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Money } from "@/types"
 import type {
-    Pocket,
     Replenished,
     Replenishment,
     SavingCard,
@@ -13,7 +12,6 @@ import { useFormat } from "@/format"
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import ChargeRow from "@/Components/Savings/ChargeRow.vue"
 import AddReplenishment from "@/Components/Savings/AddReplenishment.vue"
-import Pockets from "@/Components/Savings/Pockets.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
 import ReadOnlyNotice from "@/Components/CreditCards/ReadOnlyNotice.vue"
 
@@ -39,21 +37,11 @@ const props = defineProps<{
         history: Replenished[]
         total: Money
     }
-    pockets: Pocket[]
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
 
 const difference = computed(() => Number(props.difference))
-
-// Left to pay of the closings owed: what comes out of the pockets next
-const toPay = computed(
-    () =>
-        props.cards.reduce(
-            (sum, card) => sum + Math.round(Number(card.owed?.remaining ?? 0) * 100),
-            0,
-        ) / 100,
-)
 
 // What's taken by hand is marked like a charge: put back all of it or part
 function asCharge(item: Replenishment): SavingCharge {
@@ -171,13 +159,6 @@ function destroy(item: Replenishment) {
                 <p v-else class="card is-empty text-center text-small text-muted">
                     No tienes nada por pagar en tus tarjetas.
                 </p>
-
-                <Pockets
-                    :pockets="pockets"
-                    :saved="saved"
-                    :replenish="replenish.total"
-                    :to-pay="toPay"
-                />
 
                 <!-- Owed to the savings pockets -->
                 <section class="space-y-4" aria-labelledby="replenish-title">
