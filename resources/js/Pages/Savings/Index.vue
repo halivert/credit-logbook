@@ -125,7 +125,7 @@ function destroy(item: Replenishment) {
                         :aria-labelledby="`card-${card.id}`"
                     >
                         <header class="px-1">
-                            <h3 :id="`card-${card.id}`" class="font-medium">
+                            <h3 :id="`card-${card.id}`" class="font-medium truncate">
                                 {{ card.name }}
                             </h3>
                             <p v-if="card.owed" class="text-note text-muted">
