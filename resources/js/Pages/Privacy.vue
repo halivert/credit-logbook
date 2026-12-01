@@ -47,11 +47,19 @@ defineProps<{
                     </li>
                     <li>
                         Lo que anotas: el nombre de tus
-                        tarjetas, su límite (guardado cifrado), sus días de
-                        corte y de pago, su tasa, y las compras, pagos,
-                        conciliaciones, lo que marcas como guardado, lo que
-                        tienes por reponer y el saldo que anotas de tus
-                        apartados.
+                        tarjetas, su límite, sus días de corte y de pago, su
+                        tasa, y las compras, pagos, conciliaciones, lo que
+                        marcas como guardado, lo que tienes por reponer y el
+                        saldo que anotas de tus apartados.
+                    </li>
+                    <li>
+                        Guardamos cifrado lo que escribes con tus palabras (el
+                        nombre de tus tarjetas y apartados, el concepto de
+                        tus compras, ajustes y lo que tienes por reponer), el
+                        límite de tus tarjetas y el saldo de tus apartados:
+                        quien obtuviera una copia de la base de datos no
+                        podría leerlos. Las copias de respaldo también se
+                        guardan cifradas.
                     </li>
                     <li>
                         Seguridad: la dirección IP y el

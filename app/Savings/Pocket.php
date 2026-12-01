@@ -3,6 +3,7 @@
 namespace App\Savings;
 
 use App\Models\User;
+use App\Support\Casts\EncryptedMoney;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,7 +23,8 @@ class Pocket extends Model
     ];
 
     protected $casts = [
-        'balance' => 'decimal:2',
+        'name' => 'encrypted',
+        'balance' => EncryptedMoney::class,
     ];
 
     protected static function newFactory(): Factory

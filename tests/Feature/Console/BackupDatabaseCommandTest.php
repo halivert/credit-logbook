@@ -74,6 +74,36 @@ class BackupDatabaseCommandTest extends TestCase
     }
 
     #[Test]
+    public function with_a_recipient_it_is_encrypted_with_age(): void
+    {
+        config(['backup.age_recipient' => 'age1recipient']);
+
+        File::ensureDirectoryExists($this->directory);
+        touch($old = $this->directory.'/tarjetero-old.sql.gz.age', now()->subDays(31)->getTimestamp());
+
+        $this->fakeDump();
+
+        $this->artisan('db:backup')->assertSuccessful();
+
+        $this->assertFileDoesNotExist($old);
+        $this->assertCount(1, File::glob($this->directory.'/tarjetero-*.sql.gz.age'));
+        Process::assertRan(fn (PendingProcess $process) => str_contains($process->command[2], '| age -r "$4"')
+            && $process->command[7] === 'age1recipient');
+    }
+
+    #[Test]
+    public function without_a_recipient_it_warns_that_it_is_not_encrypted(): void
+    {
+        $this->fakeDump();
+
+        $this->artisan('db:backup')
+            ->expectsOutputToContain('BACKUP_AGE_RECIPIENT')
+            ->assertSuccessful();
+
+        Process::assertRan(fn (PendingProcess $process) => ! str_contains($process->command[2], 'age -r'));
+    }
+
+    #[Test]
     public function a_failed_dump_leaves_no_file_and_fails(): void
     {
         $this->fakeDump(exitCode: 2);

@@ -26,6 +26,7 @@ class Adjustment extends Model
     protected $casts = [
         'date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
+        'concept' => 'encrypted',
     ];
 
     public function creditCard(): BelongsTo

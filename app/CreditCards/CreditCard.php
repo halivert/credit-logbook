@@ -36,7 +36,8 @@ class CreditCard extends Model
         'due_date' => 'integer',
         'closing_date' => 'integer',
         'interest_rate' => 'decimal:2',
-        'limit' => 'encrypted'
+        'name' => 'encrypted',
+        'limit' => 'encrypted',
     ];
 
     protected $appends = [
