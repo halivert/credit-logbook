@@ -91,6 +91,11 @@ const features = [
 
                 <LogbookTour />
 
+                <p class="reading mt-6 text-center text-body">
+                    Y además: aparta lo que vas a pagar, lleva lo que le debes
+                    a tus apartados y reparte cada pago entre ellos.
+                </p>
+
                 <p class="reading mt-6 text-center text-small text-muted">
                     Tarjetero no se conecta a tu banco ni hace pagos: tú anotas
                     y tú pagas. Lo que vale siempre es tu estado de cuenta.

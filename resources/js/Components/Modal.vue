@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 const props = withDefaults(
     defineProps<{
         show?: boolean;
-        maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+        maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl';
         closeable?: boolean;
+        /** Id of the dialog's title, read out when it opens */
+        labelledby?: string;
     }>(),
     {
         show: false,
@@ -16,11 +18,15 @@ const props = withDefaults(
 
 const emit = defineEmits(['close']);
 
+const panel = ref<HTMLElement | null>(null);
+
 watch(
     () => props.show,
     () => {
         if (props.show) {
             document.body.style.overflow = 'hidden';
+            // Keyboard and screen readers start inside the dialog
+            nextTick(() => panel.value?.focus());
         } else {
             document.body.style.overflow = 'visible';
         }
@@ -53,6 +59,7 @@ const maxWidthClass = computed(() => {
         lg: 'sm:max-w-lg',
         xl: 'sm:max-w-xl',
         '2xl': 'sm:max-w-2xl',
+        '4xl': 'sm:max-w-4xl',
     }[props.maxWidth];
 });
 </script>
@@ -84,7 +91,12 @@ const maxWidthClass = computed(() => {
                 >
                     <div
                         v-show="show"
-                        class="card is-flush mb-6 transform transition-all sm:w-full sm:mx-auto"
+                        ref="panel"
+                        role="dialog"
+                        aria-modal="true"
+                        :aria-labelledby="labelledby"
+                        tabindex="-1"
+                        class="card is-flush mb-6 focus:outline-none transform transition-all sm:w-full sm:mx-auto"
                         :class="maxWidthClass"
                     >
                         <slot v-if="show" />

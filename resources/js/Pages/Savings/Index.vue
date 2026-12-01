@@ -14,6 +14,8 @@ import ChargeRow from "@/Components/Savings/ChargeRow.vue"
 import AddReplenishment from "@/Components/Savings/AddReplenishment.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
 import ReadOnlyNotice from "@/Components/CreditCards/ReadOnlyNotice.vue"
+import TourDialog from "@/Components/Tour/TourDialog.vue"
+import SavingsTour from "@/Components/Savings/SavingsTour.vue"
 
 const props = defineProps<{
     /** Each card closes on its own day: what's still to pay on it */
@@ -78,7 +80,13 @@ function destroy(item: Replenishment) {
 
     <AuthenticatedLayout>
         <template #header>
-            <h2 class="text-large sm:text-title text-ink">Guardado</h2>
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-large sm:text-title text-ink">Guardado</h2>
+                <!-- Empty, it's offered below as the way to start -->
+                <TourDialog v-if="cards.length" title="Así funciona Guardado">
+                    <SavingsTour />
+                </TourDialog>
+            </div>
         </template>
 
         <div class="py-6 sm:py-12">
@@ -156,9 +164,15 @@ function destroy(item: Replenishment) {
                     </section>
                 </template>
 
-                <p v-else class="card is-empty text-center text-small text-muted">
-                    No tienes nada por pagar en tus tarjetas.
-                </p>
+                <div v-else class="card is-empty text-center space-y-3">
+                    <p class="text-small text-muted">
+                        No tienes nada por pagar en tus tarjetas. Cuando anotes
+                        compras, aquí marcas lo que vas apartando para pagarlas.
+                    </p>
+                    <TourDialog title="Así funciona Guardado" prominent>
+                        <SavingsTour />
+                    </TourDialog>
+                </div>
 
                 <!-- Owed to the savings pockets -->
                 <section class="space-y-4" aria-labelledby="replenish-title">

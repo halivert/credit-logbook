@@ -8,6 +8,8 @@ import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import InputError from "@/Components/InputError.vue"
 import TextInput from "@/Components/TextInput.vue"
 import PocketRow from "@/Components/Savings/PocketRow.vue"
+import TourDialog from "@/Components/Tour/TourDialog.vue"
+import DispersionTour from "@/Components/Savings/DispersionTour.vue"
 
 const props = defineProps<{
     pockets: Pocket[]
@@ -75,7 +77,13 @@ function store() {
 
     <AuthenticatedLayout>
         <template #header>
-            <h2 class="text-large sm:text-title text-ink">Dispersión</h2>
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-large sm:text-title text-ink">Dispersión</h2>
+                <!-- Empty, it's offered below as the way to start -->
+                <TourDialog v-if="pockets.length" title="Así funciona Dispersión">
+                    <DispersionTour />
+                </TourDialog>
+            </div>
         </template>
 
         <div class="py-6 sm:py-12">
@@ -132,9 +140,15 @@ function store() {
                             :pocket="pocket"
                         />
                     </ul>
-                    <p v-else class="card is-empty text-center text-small text-muted">
-                        Aún no tienes apartados.
-                    </p>
+                    <div v-else class="card is-empty text-center space-y-3">
+                        <p class="text-small text-muted">
+                            Aún no tienes apartados. Agrega cada uno con lo que
+                            tiene según tu banco.
+                        </p>
+                        <TourDialog title="Así funciona Dispersión" prominent>
+                            <DispersionTour />
+                        </TourDialog>
+                    </div>
 
                     <form
                         v-if="adding"
