@@ -44,3 +44,12 @@ export type SavingCard = {
     /** What's still to pay: the owed closing's charges, then the next's */
     charges: SavingCharge[]
 }
+
+/** A savings pocket at the bank and how much it has now */
+export type Pocket = {
+    id: string
+    name: string
+    balance: Money
+    /** The part of each payment it pays, 0 to 1 */
+    share: number
+}

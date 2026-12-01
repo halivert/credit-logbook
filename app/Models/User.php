@@ -5,6 +5,7 @@ namespace App\Models;
 use App\CreditCards\CreditCard;
 use App\Enums\Subscription;
 use App\Notifications\ResetPassword;
+use App\Savings\Pocket;
 use App\Savings\Replenishment;
 use App\Security\SecurityEvent;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -142,6 +143,11 @@ class User extends Authenticatable implements PasskeyUser
             ->orderBy('id')
             ->limit($limit)
             ->pluck('id');
+    }
+
+    public function pockets(): HasMany
+    {
+        return $this->hasMany(Pocket::class);
     }
 
     public function replenishments(): HasMany

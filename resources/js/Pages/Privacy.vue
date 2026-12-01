@@ -49,8 +49,9 @@ defineProps<{
                         Lo que anotas: el nombre de tus
                         tarjetas, su límite (guardado cifrado), sus días de
                         corte y de pago, su tasa, y las compras, pagos,
-                        conciliaciones, lo que marcas como guardado y lo que
-                        tienes por reponer.
+                        conciliaciones, lo que marcas como guardado, lo que
+                        tienes por reponer y el saldo que anotas de tus
+                        apartados.
                     </li>
                     <li>
                         Seguridad: la dirección IP y el
