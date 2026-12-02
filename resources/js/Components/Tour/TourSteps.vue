@@ -32,7 +32,7 @@ function next() {
 </script>
 
 <template>
-    <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
         <div class="card is-compact space-y-5">
             <div
                 class="card has-title is-compact"

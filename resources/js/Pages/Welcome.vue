@@ -73,7 +73,7 @@ const features = [
         </header>
 
         <main class="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-16 space-y-12">
-            <ul class="grid gap-4 sm:grid-cols-3">
+            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <li
                     v-for="feature in features"
                     :key="feature.title"
