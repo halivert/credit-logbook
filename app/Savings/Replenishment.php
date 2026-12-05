@@ -25,6 +25,11 @@ class Replenishment extends Model
         'repaid_at',
     ];
 
+    /** Policies load the account; it mustn't go to the pages with it */
+    protected $hidden = [
+        'user',
+    ];
+
     protected $casts = [
         'date' => 'date:Y-m-d',
         'concept' => 'encrypted',
