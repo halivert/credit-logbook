@@ -21,10 +21,10 @@ updates:
     ignore:
       # vue-tsc needs TypeScript's lib/tsc, which 7 no longer ships
       - dependency-name: typescript
-        update-types: [version-update:semver-major]
+        update-types: ["version-update:semver-major"]
       # 4 is a migration of its own (config moves into the CSS)
       - dependency-name: tailwindcss
-        update-types: [version-update:semver-major]
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
