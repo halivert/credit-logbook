@@ -8,6 +8,7 @@ import InputError from "@/Components/InputError.vue"
 import InputLabel from "@/Components/InputLabel.vue"
 import TextInput from "@/Components/TextInput.vue"
 import { today, useFormat } from "@/format"
+import { evenInstallment } from "@/installments"
 
 const props = defineProps<{
     creditCard: CreditCard
@@ -38,19 +39,9 @@ const form = useForm({
     commission: "",
 })
 
-/**
- * What the bank usually charges: the amount split evenly, rounded up. The
- * server uses the same split when the field is left empty.
- */
-const suggestedInstallment = computed(() => {
-    const amount = Number(form.amount)
-    const count = Number(form.installment_count)
-
-    if (!amount || !count) return null
-
-    // Rounded to 6 decimals first so float noise doesn't add a cent
-    return Math.ceil(Number(((amount * 100) / count).toFixed(6))) / 100
-})
+const suggestedInstallment = computed(() =>
+    evenInstallment(form.amount, form.installment_count),
+)
 
 function submit() {
     form.transform(({ kind, ...data }) => ({

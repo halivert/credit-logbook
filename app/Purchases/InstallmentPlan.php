@@ -2,6 +2,8 @@
 
 namespace App\Purchases;
 
+use App\Support\Money;
+
 /**
  * How a purchase in installments ("meses") is billed, in cents.
  *
@@ -24,6 +26,14 @@ final readonly class InstallmentPlan
     public static function evenInstallmentCents(int $amountCents, int $count): int
     {
         return intdiv($amountCents + $count - 1, $count);
+    }
+
+    /** The installment as typed, or the even split when it was left empty */
+    public static function installmentOrEven(string|float|null $installment, string|float $amount, int $count): string|float
+    {
+        return blank($installment)
+            ? Money::fromCents(self::evenInstallmentCents(Money::toCents($amount), $count))
+            : $installment;
     }
 
     /**

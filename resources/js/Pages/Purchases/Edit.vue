@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { CreditCard, Purchase } from "@/types"
+import { computed } from "vue"
 import { Head, useForm } from "@inertiajs/vue3"
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import PrimaryButton from "@/Components/PrimaryButton.vue"
 import InputError from "@/Components/InputError.vue"
 import InputLabel from "@/Components/InputLabel.vue"
 import TextInput from "@/Components/TextInput.vue"
+import { useFormat } from "@/format"
+import { evenInstallment } from "@/installments"
 
 const props = defineProps<{
     creditCard: CreditCard
@@ -24,6 +27,26 @@ const form = useForm({
     interest_rate: props.purchase.interest_rate ?? "",
     applied_on: props.purchase.applied_on ?? "",
 })
+
+const { toCurrency } = useFormat()
+
+const suggestedInstallment = computed(() =>
+    evenInstallment(form.amount, form.installment_count),
+)
+
+/**
+ * The installment is kept as typed: after changing the amount or the months
+ * it may no longer match, and nothing would say so.
+ */
+const loaded = { amount: form.amount, count: String(form.installment_count) }
+
+const installmentMayBeStale = computed(
+    () =>
+        form.installment_amount !== "" &&
+        (form.amount !== loaded.amount ||
+            String(form.installment_count) !== loaded.count) &&
+        Number(form.installment_amount) !== suggestedInstallment.value,
+)
 
 function submit() {
     form.patch(route("purchases.update", props.purchase))
@@ -164,7 +187,9 @@ function submit() {
                                             inputmode="decimal"
                                             class="block w-full pl-8"
                                             v-model="form.installment_amount"
-                                            required
+                                            :placeholder="
+                                                suggestedInstallment?.toFixed(2)
+                                            "
                                         />
                                     </div>
 
@@ -173,6 +198,28 @@ function submit() {
                                         :message="form.errors.installment_amount"
                                     />
                                 </div>
+
+                                <p
+                                    v-if="installmentMayBeStale"
+                                    class="col-span-2 -mt-2 text-small text-warning"
+                                >
+                                    Cambiaste el importe o los meses y la
+                                    mensualidad no se recalcula sola. Bórrala
+                                    para usar
+                                    {{ toCurrency(suggestedInstallment!) }} al
+                                    mes.
+                                </p>
+                                <p
+                                    v-else-if="
+                                        suggestedInstallment &&
+                                        form.installment_amount === ''
+                                    "
+                                    class="col-span-2 -mt-2 text-small text-muted"
+                                >
+                                    Si la dejas vacía:
+                                    {{ toCurrency(suggestedInstallment) }} al
+                                    mes.
+                                </p>
                             </div>
 
                             <div class="grid grid-cols-2 gap-x-4">
