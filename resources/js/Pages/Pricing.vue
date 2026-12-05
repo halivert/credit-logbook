@@ -65,7 +65,7 @@ const plans = computed(() => [
         price: pesos.format(props.lifetime.price),
         period: "un solo pago",
         note: props.lifetime.seatsLeft
-            ? `Solo los primeros ${props.lifetime.seats}: quedan ${props.lifetime.seatsLeft} de ${props.lifetime.seats}`
+            ? `Solo los primeros ${props.lifetime.seats}: quedan ${props.lifetime.seatsLeft}`
             : null,
         points: [
             "Tarjetas sin límite, de por vida",

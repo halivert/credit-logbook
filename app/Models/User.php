@@ -123,9 +123,16 @@ class User extends Authenticatable implements PasskeyUser
         return $this->hasMany(SecurityEvent::class);
     }
 
+    /** Every Lifetime they bought, refunded ones included */
+    public function lifetimeSales(): HasMany
+    {
+        return $this->hasMany(LifetimeSale::class);
+    }
+
+    /** The Lifetime they have now: not refunded */
     public function lifetimeSale(): HasOne
     {
-        return $this->hasOne(LifetimeSale::class);
+        return $this->hasOne(LifetimeSale::class)->whereNull('refunded_at')->latestOfMany();
     }
 
     /** Bought Lifetime at the founder price: one of the first seats */
