@@ -71,8 +71,8 @@ class User extends Authenticatable implements PasskeyUser
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'email_reverted_at' => 'datetime',
-        'email_reverted_request_at' => 'datetime',
+        'recovered_at' => 'datetime',
+        'recovered_alert_at' => 'datetime',
         'delete_at' => 'datetime',
         'password' => 'hashed',
         'subscription' => Subscription::class,

@@ -13,6 +13,7 @@ use App\Savings\DispersionController;
 use App\Savings\PocketController;
 use App\Savings\ReplenishmentController;
 use App\Savings\SavingsController;
+use App\Security\AccountRecoveryController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -66,18 +67,19 @@ Route::get('/.well-known/security.txt', function () {
     return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
 })->name('security.txt');
 
-// Links from the emails of an email change or a deletion: opened anywhere,
-// signed in or not. They ask first and act on POST (mail scanners open
-// links).
+// Links from the emails: confirming a new address, "not me" in the security
+// alerts, cancelling a deletion. Opened anywhere, signed in or not. The last
+// two ask first and act on POST (mail scanners open links).
 Route::middleware(['signed', 'throttle:6,1'])->group(function () {
     Route::get('/correo/confirmar/{user}', [EmailChangeController::class, 'confirm'])
         ->name('email-change.confirm');
 
-    Route::get('/correo/no-fui-yo/{user}', [EmailChangeController::class, 'showNotMe'])
-        ->name('email-change.not-me');
+    // "Not me" in the security alerts
+    Route::get('/cuenta/no-fui-yo/{user}', [AccountRecoveryController::class, 'show'])
+        ->name('account-recovery.show');
 
-    Route::post('/correo/no-fui-yo/{user}', [EmailChangeController::class, 'notMe'])
-        ->name('email-change.not-me.store');
+    Route::post('/cuenta/no-fui-yo/{user}', [AccountRecoveryController::class, 'store'])
+        ->name('account-recovery.store');
 
     // From the email of a requested deletion; asks first too
     Route::get('/cuenta/no-borrar/{user}', [AccountDeletionController::class, 'show'])

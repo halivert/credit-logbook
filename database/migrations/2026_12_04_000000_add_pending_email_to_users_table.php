@@ -13,17 +13,17 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             $table->string('pending_email')->nullable()->after('email');
 
-            // The last "not me": when, and when the change it came from was
-            // asked for (see EmailChange::notMeIsValid)
-            $table->timestamp('email_reverted_at', 3)->nullable()->after('pending_email');
-            $table->timestamp('email_reverted_request_at', 3)->nullable()->after('email_reverted_at');
+            // The last "not me": when, and when the alert it came from
+            // happened (see App\Security\AccountRecovery::isValid)
+            $table->timestamp('recovered_at', 3)->nullable()->after('pending_email');
+            $table->timestamp('recovered_alert_at', 3)->nullable()->after('recovered_at');
         });
     }
 
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['pending_email', 'email_reverted_at', 'email_reverted_request_at']);
+            $table->dropColumn(['pending_email', 'recovered_at', 'recovered_alert_at']);
         });
     }
 };

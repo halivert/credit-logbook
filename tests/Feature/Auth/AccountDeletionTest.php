@@ -6,7 +6,7 @@ use App\AccountDeletions\AccountDeletion;
 use App\EmailChanges\EmailChange;
 use App\Models\User;
 use App\Notifications\AccountDeletionRequested;
-use App\Notifications\EmailChangeRequested;
+use App\Notifications\SecurityAlert;
 use App\Security\SecurityEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -113,8 +113,10 @@ class AccountDeletionTest extends TestCase
         $this->askToDelete($user->fresh());
 
         $notMe = null;
-        Notification::assertSentOnDemand(EmailChangeRequested::class, function ($notification) use (&$notMe) {
-            $notMe = $notification->notMeUrl;
+        Notification::assertSentOnDemand(SecurityAlert::class, function (SecurityAlert $alert, $channels, $notifiable) use (&$notMe) {
+            if ($alert->type === SecurityEvent::EMAIL_CHANGE_REQUESTED && $notifiable->routes['mail'] === 'ana@example.com') {
+                $notMe = $alert->recoveryUrl;
+            }
 
             return true;
         });

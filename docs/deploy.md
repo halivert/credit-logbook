@@ -145,7 +145,8 @@ SPF; si un día usas dos proveedores, inclúyelos en el mismo.
 ## 5. Worker y scheduler
 
 - *Queues*: conexión `redis`, cola `default`, `--tries=3`. Manda los correos
-  de restablecer contraseña, de cambio de correo y de borrado de cuenta, para
+  de restablecer contraseña, los avisos de seguridad, el de confirmar un correo
+  nuevo y el de borrado de cuenta, para
   que la página no espere al servidor de correo; sin worker, esos correos no
   salen.
 - *Scheduler*: cada minuto, usuario `tarjetero` (el del sitio aislado), con la ruta completa (el cron

@@ -5,8 +5,8 @@ namespace Tests\Feature\Auth;
 use App\EmailChanges\EmailChange;
 use App\Models\User;
 use App\Notifications\ConfirmNewEmail;
-use App\Notifications\EmailChangeRequested;
 use App\Notifications\ResetPassword;
+use App\Notifications\SecurityAlert;
 use App\Security\SecurityEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -40,15 +40,23 @@ class EmailChangeTest extends TestCase
             ->assertRedirect(route('profile.edit'));
     }
 
-    private function notMeUrl(User $user): string
+    /** The "not me" link of the latest alert of that kind sent to that address */
+    private function notMeUrl(string $to, string $type = SecurityEvent::EMAIL_CHANGE_REQUESTED): string
     {
         $url = null;
 
-        Notification::assertSentOnDemand(EmailChangeRequested::class, function ($notification) use (&$url) {
-            $url = $notification->notMeUrl;
+        Notification::assertSentOnDemand(
+            SecurityAlert::class,
+            function (SecurityAlert $alert, array $channels, AnonymousNotifiable $notifiable) use (&$url, $to, $type) {
+                if ($alert->type === $type && $notifiable->routes['mail'] === $to) {
+                    $url = $alert->recoveryUrl;
 
-            return true;
-        });
+                    return true;
+                }
+
+                return false;
+            },
+        );
 
         return $url;
     }
@@ -121,18 +129,28 @@ class EmailChangeTest extends TestCase
         $this->requestChange($user);
 
         Notification::assertSentOnDemand(
-            EmailChangeRequested::class,
-            function (EmailChangeRequested $notification, array $channels, AnonymousNotifiable $notifiable) {
-                $mail = $notification->toMail($notifiable);
+            SecurityAlert::class,
+            function (SecurityAlert $alert, array $channels, AnonymousNotifiable $notifiable) {
+                $mail = $alert->toMail($notifiable);
                 $text = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
 
-                return $notifiable->routes['mail'] === 'ana@example.com'
+                return $alert->type === SecurityEvent::EMAIL_CHANGE_REQUESTED
+                    && $notifiable->routes['mail'] === 'ana@example.com'
                     && str_contains($text, 'h***@gmail.com')
                     && ! str_contains($text, 'hola@gmail.com')
-                    && str_contains($text, 'privacidad@example.com')
-                    && $mail->actionUrl === $notification->notMeUrl;
+                    && $mail->actionUrl === $alert->recoveryUrl;
             },
         );
+    }
+
+    public function test_once_changed_the_previous_address_is_told_too(): void
+    {
+        $user = User::factory()->create(['email' => 'ana@example.com']);
+        $this->requestChange($user);
+
+        $this->get(EmailChange::confirmUrl($user->fresh()));
+
+        $this->assertNotEmpty($this->notMeUrl('ana@example.com', SecurityEvent::EMAIL_CHANGED));
     }
 
     public function test_opening_the_link_changes_the_email(): void
@@ -185,9 +203,9 @@ class EmailChangeTest extends TestCase
         $this->requestChange($user);
         $password = $user->fresh()->password;
 
-        $this->get($this->notMeUrl($user))
+        $this->get($this->notMeUrl('ana@example.com'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Auth/EmailChangeNotMe'));
+            ->assertInertia(fn (Assert $page) => $page->component('Auth/RecoverAccount'));
 
         // A mail scanner opening the link changes nothing
         $this->assertSame('hola@gmail.com', $user->fresh()->pending_email);
@@ -207,7 +225,7 @@ class EmailChangeTest extends TestCase
         ])->save();
 
         $this->requestChange($user);
-        $notMe = $this->notMeUrl($user);
+        $notMe = $this->notMeUrl('ana@example.com');
         $oldSession = ['password_hash_web' => Auth::guard('web')->hashPasswordForCookie($user->fresh()->password)];
 
         $this->flushSession();
@@ -224,7 +242,7 @@ class EmailChangeTest extends TestCase
         $this->assertNull($user->two_factor_secret);
         $this->assertNull($user->two_factor_confirmed_at);
         $this->assertModelMissing($passkey);
-        $this->assertTrue($user->securityEvents()->where('type', SecurityEvent::EMAIL_CHANGE_REVERTED)->exists());
+        $this->assertTrue($user->securityEvents()->where('type', SecurityEvent::ACCOUNT_RECOVERED)->exists());
 
         // The session of whoever asked for it is closed
         $this->flushSession();
@@ -239,7 +257,7 @@ class EmailChangeTest extends TestCase
     {
         $user = User::factory()->create(['email' => 'ana@example.com']);
         $this->requestChange($user);
-        $notMe = $this->notMeUrl($user);
+        $notMe = $this->notMeUrl('ana@example.com');
         $this->get(EmailChange::confirmUrl($user->fresh()));
         $this->assertSame('hola@gmail.com', $user->fresh()->email);
 
@@ -257,14 +275,14 @@ class EmailChangeTest extends TestCase
 
         // A → B, confirmed
         $this->requestChange($user, 'b@example.com');
-        $linkToA = $this->notMeUrl($user);
+        $linkToA = $this->notMeUrl('a@example.com');
         $this->get(EmailChange::confirmUrl($user->fresh()));
 
         // B → C, confirmed: this notice reached B, whoever made the changes
         $this->travel(1)->minutes();
         Notification::fake();
         $this->requestChange($user->fresh(), 'c@example.com');
-        $linkToB = $this->notMeUrl($user);
+        $linkToB = $this->notMeUrl('b@example.com');
         $this->get(EmailChange::confirmUrl($user->fresh()));
         $this->assertSame('c@example.com', $user->fresh()->email);
 
@@ -290,7 +308,7 @@ class EmailChangeTest extends TestCase
         $this->requestChange($user, 'b@example.com');
         $this->flushSession();
         Auth::forgetGuards();
-        $this->post($this->notMeUrl($user));
+        $this->post($this->notMeUrl('a@example.com'));
 
         // Months later the owner changes it for real
         $this->travel(2)->months();
@@ -301,7 +319,7 @@ class EmailChangeTest extends TestCase
 
         $this->flushSession();
         Auth::forgetGuards();
-        $this->post($this->notMeUrl($user))->assertRedirectContains('/nuevo-password/');
+        $this->post($this->notMeUrl('a@example.com'))->assertRedirectContains('/nuevo-password/');
         $this->assertSame('a@example.com', $user->fresh()->email);
     }
 
@@ -325,7 +343,7 @@ class EmailChangeTest extends TestCase
         $user = User::factory()->create(['email' => 'ana@example.com']);
         $this->requestChange($user);
 
-        $this->post($this->notMeUrl($user).'x')->assertForbidden();
+        $this->post($this->notMeUrl('ana@example.com').'x')->assertForbidden();
 
         $this->assertSame('hola@gmail.com', $user->fresh()->pending_email);
     }
