@@ -13,4 +13,8 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
         user: User
     }
     locale: string
+    features: {
+        /** /precios exists (PRICING_PAGE) */
+        pricing: boolean
+    }
 }

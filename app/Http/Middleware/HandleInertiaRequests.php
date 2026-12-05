@@ -38,6 +38,10 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user()?->only(User::PUBLIC_ATTRIBUTES),
             ],
             'locale' => str(config('app.locale'))->replace('_', '-'),
+            // Feature flags the pages need to show or hide links
+            'features' => [
+                'pricing' => (bool) config('plans.pricing_page'),
+            ],
             'ziggy' => function () use ($request) {
                 return array_merge((new Ziggy)->toArray(), [
                     'location' => $request->url(),

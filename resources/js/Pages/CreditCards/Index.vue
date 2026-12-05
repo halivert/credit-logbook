@@ -74,7 +74,13 @@ defineProps<{
                 </Link>
                 <p v-else class="reading notice is-warning text-small">
                     Tu plan incluye {{ cardLimit }} tarjetas. Para agregar otra,
-                    borra una de las que tienes.
+                    borra una de las que tienes<template
+                        v-if="$page.props.features.pricing"
+                        >, o
+                        <Link :href="route('pricing')" class="link"
+                            >mira los planes</Link
+                        ></template
+                    >.
                 </p>
             </div>
         </div>

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\CreditCards\CreditCard;
 use App\Enums\Subscription;
 use App\Notifications\ResetPassword;
+use App\Plans\LifetimeSale;
 use App\Savings\Pocket;
 use App\Savings\Replenishment;
 use App\Security\SecurityEvent;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
@@ -119,6 +121,25 @@ class User extends Authenticatable implements PasskeyUser
     public function securityEvents(): HasMany
     {
         return $this->hasMany(SecurityEvent::class);
+    }
+
+    /** Every Lifetime they bought, refunded ones included */
+    public function lifetimeSales(): HasMany
+    {
+        return $this->hasMany(LifetimeSale::class);
+    }
+
+    /** The Lifetime they have now: not refunded */
+    public function lifetimeSale(): HasOne
+    {
+        return $this->hasOne(LifetimeSale::class)->whereNull('refunded_at')->latestOfMany();
+    }
+
+    /** Bought Lifetime at the founder price: one of the first seats */
+    public function isLifetimeFounder(): bool
+    {
+        return $this->plan() === Subscription::Lifetime
+            && (bool) $this->lifetimeSale?->founder_price;
     }
 
     public function creditCards(): HasMany

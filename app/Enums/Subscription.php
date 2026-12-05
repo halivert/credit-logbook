@@ -12,7 +12,10 @@ enum Subscription: string
 
     case Pro = 'Pro';
 
-    /** Paid once, limited seats: Pro for the life of the product */
+    /**
+     * Paid once: Pro for the life of the service. The first seats pay the
+     * founder price and keep the badge (App\Plans\LifetimeOffer)
+     */
     case Lifetime = 'Lifetime';
 
     /** Invited during the beta: free as promised, whatever the plans become */
