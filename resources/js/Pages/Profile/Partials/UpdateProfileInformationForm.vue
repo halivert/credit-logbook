@@ -8,6 +8,7 @@ import { computed } from "vue"
 
 defineProps<{
     mustVerifyEmail?: Boolean
+    pendingEmail?: string | null
     status?: String
 }>()
 
@@ -29,6 +30,8 @@ const update = () => {
         emailChanged.value ? data : { name: data.name, email: data.email },
     ).patch(route("profile.update"), {
         onFinish: () => form.reset("current_password"),
+        // The email doesn't change until it's confirmed
+        onSuccess: () => (form.email = user.email),
     })
 }
 </script>
@@ -94,11 +97,36 @@ const update = () => {
 
                 <p class="mt-1 text-small text-muted">
                     Para cambiar tu correo, confirma tu contraseña. Te
-                    mandaremos un enlace al correo nuevo para verificarlo.
+                    mandaremos un enlace al correo nuevo; el cambio se hace
+                    cuando lo abras.
                 </p>
 
                 <InputError class="mt-2" :message="form.errors.current_password" />
             </div>
+
+            <div v-if="pendingEmail" class="text-small">
+                <p>
+                    Falta confirmar <strong>{{ pendingEmail }}</strong> con el
+                    enlace que te mandamos ahí. Mientras, sigues entrando con
+                    {{ user.email }}. Si no te llegó, vuelve a guardarlo.
+                </p>
+                <Link
+                    :href="route('email-change.cancel')"
+                    method="delete"
+                    as="button"
+                    class="link mt-1"
+                    preserve-scroll
+                >
+                    Cancelar el cambio
+                </Link>
+            </div>
+
+            <p
+                v-if="status && status !== 'verification-link-sent'"
+                class="text-small font-medium text-success"
+            >
+                {{ status }}
+            </p>
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null">
                 <p class="text-small mt-2 text-ink">

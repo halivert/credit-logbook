@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\EmailChanges\EmailChange;
 use App\Http\Requests\ProfileUpdateRequest;
-use App\Notifications\EmailChanged;
-use App\Security\EmailChanged as EmailChangedEvent;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,6 +21,7 @@ class ProfileController extends Controller
     {
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'pendingEmail' => $request->user()->pending_email,
             'status' => session('status'),
         ]);
     }
@@ -33,22 +32,11 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $user->fill($request->safe()->only(['name', 'email']));
+        $user->fill($request->safe()->only(['name']))->save();
 
-        $previousEmail = $user->isDirty('email') ? $user->getOriginal('email') : null;
-
-        if ($previousEmail !== null) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        // The previous address hears about it, in case it wasn't its owner;
-        // the new one has to prove it's theirs before seeing their data
-        if ($previousEmail !== null) {
-            Notification::route('mail', $previousEmail)->notify(new EmailChanged($user->email));
-            event(new EmailChangedEvent($user, $previousEmail));
-            $user->sendEmailVerificationNotification();
+        // Not saved yet: it waits until the new address is confirmed
+        if ($request->changesEmail()) {
+            EmailChange::request($user, $request->validated('email'));
         }
 
         return Redirect::route('profile.edit');

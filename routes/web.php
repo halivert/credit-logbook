@@ -1,6 +1,7 @@
 <?php
 
 use App\CreditCards\CreditCardController;
+use App\EmailChanges\EmailChangeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
 use App\Invitations\InvitationController;
@@ -64,6 +65,19 @@ Route::get('/.well-known/security.txt', function () {
     return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
 })->name('security.txt');
 
+// Links from the emails of an email change: opened anywhere, signed in or
+// not. "Not me" asks first and acts on POST (mail scanners open links).
+Route::middleware(['signed', 'throttle:6,1'])->group(function () {
+    Route::get('/correo/confirmar/{user}', [EmailChangeController::class, 'confirm'])
+        ->name('email-change.confirm');
+
+    Route::get('/correo/no-fui-yo/{user}', [EmailChangeController::class, 'showNotMe'])
+        ->name('email-change.not-me');
+
+    Route::post('/correo/no-fui-yo/{user}', [EmailChangeController::class, 'notMe'])
+        ->name('email-change.not-me.store');
+});
+
 // URLs in Spanish (without accents, they break when copied); route names
 // stay in English like the rest of the code.
 Route::resourceVerbs([
@@ -85,95 +99,94 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::delete('/perfil', [ProfileController::class, 'destroy'])
         ->name('profile.destroy');
 
+    Route::delete('/perfil/correo', [EmailChangeController::class, 'cancel'])
+        ->name('email-change.cancel');
+
     Route::get('/perfil/seguridad', [SecurityController::class, 'edit'])
         ->middleware('password.confirm')
         ->name('profile.security');
 
-    // The data, only with a verified email: a changed one has to be proven
-    // first (invited accounts come verified, see user:invite)
-    Route::middleware('verified')->group(function () {
-        /**
-         * Credit Cards
-         */
-        Route::resource('tarjetas', CreditCardController::class)
-            ->names('credit-cards')
-            ->parameters(['tarjetas' => 'creditCard']);
+    /**
+     * Credit Cards
+     */
+    Route::resource('tarjetas', CreditCardController::class)
+        ->names('credit-cards')
+        ->parameters(['tarjetas' => 'creditCard']);
 
-        /**
-         * Purchases
-         */
-        Route::resource('tarjetas.compras', PurchaseController::class)
-            ->only(['create', 'store', 'edit', 'update', 'destroy'])
-            ->parameters(['tarjetas' => 'creditCard', 'compras' => 'purchase'])
-            ->names([
-                'create' => 'credit-cards.purchases.create',
-                'store' => 'credit-cards.purchases.store',
-                'edit' => 'purchases.edit',
-                'update' => 'purchases.update',
-                'destroy' => 'purchases.destroy',
-            ])
-            ->shallow();
+    /**
+     * Purchases
+     */
+    Route::resource('tarjetas.compras', PurchaseController::class)
+        ->only(['create', 'store', 'edit', 'update', 'destroy'])
+        ->parameters(['tarjetas' => 'creditCard', 'compras' => 'purchase'])
+        ->names([
+            'create' => 'credit-cards.purchases.create',
+            'store' => 'credit-cards.purchases.store',
+            'edit' => 'purchases.edit',
+            'update' => 'purchases.update',
+            'destroy' => 'purchases.destroy',
+        ])
+        ->shallow();
 
-        /**
-         * Reconciling with the bank's statement
-         */
-        Route::get('/tarjetas/{creditCard}/conciliacion', [ReconciliationController::class, 'show'])
-            ->name('credit-cards.reconciliation.show');
+    /**
+     * Reconciling with the bank's statement
+     */
+    Route::get('/tarjetas/{creditCard}/conciliacion', [ReconciliationController::class, 'show'])
+        ->name('credit-cards.reconciliation.show');
 
-        Route::put('/tarjetas/{creditCard}/conciliacion', [ReconciliationController::class, 'update'])
-            ->name('credit-cards.reconciliation.update');
+    Route::put('/tarjetas/{creditCard}/conciliacion', [ReconciliationController::class, 'update'])
+        ->name('credit-cards.reconciliation.update');
 
-        Route::post('/tarjetas/{creditCard}/ajustes', [ReconciliationController::class, 'storeAdjustment'])
-            ->name('credit-cards.adjustments.store');
+    Route::post('/tarjetas/{creditCard}/ajustes', [ReconciliationController::class, 'storeAdjustment'])
+        ->name('credit-cards.adjustments.store');
 
-        Route::delete('/ajustes/{adjustment}', [ReconciliationController::class, 'destroyAdjustment'])
-            ->name('adjustments.destroy');
+    Route::delete('/ajustes/{adjustment}', [ReconciliationController::class, 'destroyAdjustment'])
+        ->name('adjustments.destroy');
 
-        /**
-         * Payments
-         */
-        Route::resource('tarjetas.pagos', PaymentController::class)
-            ->only(['create', 'store'])
-            ->parameters(['tarjetas' => 'creditCard'])
-            ->names([
-                'create' => 'credit-cards.payments.create',
-                'store' => 'credit-cards.payments.store',
-            ]);
+    /**
+     * Payments
+     */
+    Route::resource('tarjetas.pagos', PaymentController::class)
+        ->only(['create', 'store'])
+        ->parameters(['tarjetas' => 'creditCard'])
+        ->names([
+            'create' => 'credit-cards.payments.create',
+            'store' => 'credit-cards.payments.store',
+        ]);
 
-        /**
-         * Savings: what's set aside to pay the cards
-         */
-        Route::get('/guardado', [SavingsController::class, 'index'])
-            ->name('savings.index');
+    /**
+     * Savings: what's set aside to pay the cards
+     */
+    Route::get('/guardado', [SavingsController::class, 'index'])
+        ->name('savings.index');
 
-        Route::put('/guardado/{purchase}', [SavingsController::class, 'update'])
-            ->name('savings.update');
+    Route::put('/guardado/{purchase}', [SavingsController::class, 'update'])
+        ->name('savings.update');
 
-        /**
-         * Owed to the savings pockets without a card charge
-         */
-        Route::post('/guardado/por-reponer', [ReplenishmentController::class, 'store'])
-            ->name('replenishments.store');
+    /**
+     * Owed to the savings pockets without a card charge
+     */
+    Route::post('/guardado/por-reponer', [ReplenishmentController::class, 'store'])
+        ->name('replenishments.store');
 
-        Route::put('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'update'])
-            ->name('replenishments.update');
+    Route::put('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'update'])
+        ->name('replenishments.update');
 
-        Route::delete('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'destroy'])
-            ->name('replenishments.destroy');
+    Route::delete('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'destroy'])
+        ->name('replenishments.destroy');
 
-        /**
-         * Savings pockets: how much each has, and how a payment is split
-         */
-        Route::get('/dispersion', [DispersionController::class, 'index'])
-            ->name('dispersion.index');
+    /**
+     * Savings pockets: how much each has, and how a payment is split
+     */
+    Route::get('/dispersion', [DispersionController::class, 'index'])
+        ->name('dispersion.index');
 
-        Route::post('/dispersion/apartados', [PocketController::class, 'store'])
-            ->name('pockets.store');
+    Route::post('/dispersion/apartados', [PocketController::class, 'store'])
+        ->name('pockets.store');
 
-        Route::put('/dispersion/apartados/{pocket}', [PocketController::class, 'update'])
-            ->name('pockets.update');
+    Route::put('/dispersion/apartados/{pocket}', [PocketController::class, 'update'])
+        ->name('pockets.update');
 
-        Route::delete('/dispersion/apartados/{pocket}', [PocketController::class, 'destroy'])
-            ->name('pockets.destroy');
-    });
+    Route::delete('/dispersion/apartados/{pocket}', [PocketController::class, 'destroy'])
+        ->name('pockets.destroy');
 });

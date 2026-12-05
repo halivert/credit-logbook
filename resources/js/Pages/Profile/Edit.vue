@@ -7,6 +7,7 @@ import { Head, Link } from "@inertiajs/vue3"
 
 defineProps<{
     mustVerifyEmail?: boolean
+    pendingEmail?: string | null
     status?: string
 }>()
 </script>
@@ -30,6 +31,7 @@ defineProps<{
                 >
                     <UpdateProfileInformationForm
                         :must-verify-email="mustVerifyEmail"
+                        :pending-email="pendingEmail"
                         :status="status"
                         class="max-w-xl"
                     />

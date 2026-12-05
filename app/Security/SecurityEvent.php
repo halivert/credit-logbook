@@ -25,7 +25,10 @@ class SecurityEvent extends Model
     public const LOCKOUT = 'lockout';
     public const PASSWORD_CHANGED = 'password_changed';
     public const PASSWORD_RESET = 'password_reset';
+    public const EMAIL_CHANGE_REQUESTED = 'email_change_requested';
     public const EMAIL_CHANGED = 'email_changed';
+    /** Taken back with the "not me" link sent to the previous address */
+    public const EMAIL_CHANGE_REVERTED = 'email_change_reverted';
     public const TWO_FACTOR_ENABLED = 'two_factor_enabled';
     public const TWO_FACTOR_DISABLED = 'two_factor_disabled';
     public const RECOVERY_CODES_GENERATED = 'recovery_codes_generated';

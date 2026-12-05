@@ -2,6 +2,7 @@
 
 namespace App\Security;
 
+use App\EmailChanges\EmailChangeActivity;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -34,7 +35,7 @@ class RecordSecurityEvents
             TwoFactorAuthenticationFailed::class => 'twoFactorFailed',
             PasswordUpdatedViaController::class => fn ($event) => $this->record($event->user, SecurityEvent::PASSWORD_CHANGED),
             PasswordReset::class => fn ($event) => $this->record($event->user, SecurityEvent::PASSWORD_RESET),
-            EmailChanged::class => fn ($event) => $this->record($event->user, SecurityEvent::EMAIL_CHANGED),
+            EmailChangeActivity::class => fn ($event) => $this->record($event->user, $event->type),
             TwoFactorAuthenticationConfirmed::class => fn ($event) => $this->record($event->user, SecurityEvent::TWO_FACTOR_ENABLED),
             TwoFactorAuthenticationDisabled::class => fn ($event) => $this->record($event->user, SecurityEvent::TWO_FACTOR_DISABLED),
             RecoveryCodesGenerated::class => fn ($event) => $this->record($event->user, SecurityEvent::RECOVERY_CODES_GENERATED),

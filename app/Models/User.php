@@ -5,11 +5,9 @@ namespace App\Models;
 use App\CreditCards\CreditCard;
 use App\Enums\Subscription;
 use App\Notifications\ResetPassword;
-use App\Notifications\VerifyEmail;
 use App\Savings\Pocket;
 use App\Savings\Replenishment;
 use App\Security\SecurityEvent;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,7 +22,7 @@ use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
+class User extends Authenticatable implements PasskeyUser
 {
     use HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
@@ -113,12 +111,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         if (! $sent) {
             Log::warning('Reset password email not sent: limit reached', ['user' => $this->id]);
         }
-    }
-
-    /** Queued, see App\Notifications\VerifyEmail */
-    public function sendEmailVerificationNotification(): void
-    {
-        $this->notify(new VerifyEmail);
     }
 
     public function securityEvents(): HasMany

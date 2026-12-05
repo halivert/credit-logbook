@@ -1,0 +1,156 @@
+<?php
+
+namespace App\EmailChanges;
+
+use App\Models\User;
+use App\Notifications\ConfirmNewEmail;
+use App\Notifications\EmailChangeRequested;
+use App\Security\SecurityEvent;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+
+/**
+ * Changing the email of an account. The new one waits in pending_email
+ * until someone opens the link sent to it; the current one keeps working
+ * meanwhile, so the account is never left without a proven address.
+ *
+ * The current address hears about it with a "not me" link: whoever made
+ * the change knew the password and may control the new address, so
+ * confirming it proves nothing about who owns the account.
+ */
+final class EmailChange
+{
+    public const CONFIRM_HOURS = 24;
+
+    /** How long the "not me" link can take the account back */
+    public const NOT_ME_DAYS = 7;
+
+    public static function request(User $user, string $newEmail): void
+    {
+        $requestedAt = now();
+        $currentEmail = $user->email;
+
+        $user->forceFill(['pending_email' => Str::lower($newEmail)])->save();
+
+        // To addresses, not to the user: the queue sends them later, when
+        // the account's email may already be another
+        Notification::route('mail', $user->pending_email)
+            ->notify(new ConfirmNewEmail(self::confirmUrl($user)));
+
+        Notification::route('mail', $currentEmail)
+            ->notify(new EmailChangeRequested($user->pending_email, self::notMeUrl($user, $currentEmail, $requestedAt)));
+
+        event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGE_REQUESTED));
+    }
+
+    public static function cancel(User $user): void
+    {
+        $user->forceFill(['pending_email' => null])->save();
+    }
+
+    public static function confirmUrl(User $user): string
+    {
+        return URL::temporarySignedRoute(
+            'email-change.confirm',
+            now()->addHours(self::CONFIRM_HOURS),
+            ['user' => $user, 'hash' => self::hash($user->pending_email)],
+        );
+    }
+
+    /**
+     * Carries the address to go back to (encrypted: links end up in logs)
+     * and when the change was asked for.
+     */
+    public static function notMeUrl(User $user, string $previousEmail, Carbon $requestedAt): string
+    {
+        return URL::temporarySignedRoute(
+            'email-change.not-me',
+            now()->addDays(self::NOT_ME_DAYS),
+            ['user' => $user, 'email' => Crypt::encryptString($previousEmail), 'since' => $requestedAt->getTimestamp()],
+        );
+    }
+
+    /**
+     * A link for another pending email (changed or cancelled since) does
+     * nothing. False when there's nothing to confirm or the address got
+     * an account in the meantime.
+     */
+    public static function confirm(User $user, string $hash): bool
+    {
+        if (! $user->pending_email || ! hash_equals(self::hash($user->pending_email), $hash)) {
+            return false;
+        }
+
+        if (User::query()->where('email', $user->pending_email)->exists()) {
+            self::cancel($user);
+
+            return false;
+        }
+
+        $user->forceFill([
+            'email' => $user->pending_email,
+            'pending_email' => null,
+            'email_verified_at' => now(),
+        ])->save();
+
+        event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGED));
+
+        return true;
+    }
+
+    /**
+     * Takes the account back for the previous address: the change is
+     * cancelled or undone, and every way in that whoever made it may have
+     * goes. False when the previous address has another account by now.
+     */
+    public static function revert(User $user, string $previousEmail, Carbon $since): bool
+    {
+        if ($user->email !== $previousEmail
+            && User::query()->where('email', $previousEmail)->whereKeyNot($user->getKey())->exists()) {
+            return false;
+        }
+
+        DB::transaction(function () use ($user, $previousEmail, $since) {
+            $user->forceFill([
+                'email' => $previousEmail,
+                'pending_email' => null,
+                'email_verified_at' => $user->email === $previousEmail ? $user->email_verified_at : now(),
+                // Nobody knows it: the password they had stops working, and
+                // auth.session closes every session (the hash changed)
+                'password' => Hash::make(Str::random(64)),
+                'remember_token' => Str::random(60),
+            ]);
+
+            // Two factor set up since then may be theirs, and would lock the
+            // owner out; they turn it on again
+            $confirmedAt = $user->two_factor_confirmed_at ? Carbon::parse($user->two_factor_confirmed_at) : null;
+
+            if ($confirmedAt?->gte($since) || ($user->two_factor_secret && ! $confirmedAt)) {
+                $user->forceFill([
+                    'two_factor_secret' => null,
+                    'two_factor_recovery_codes' => null,
+                    'two_factor_confirmed_at' => null,
+                ]);
+            }
+
+            $user->save();
+
+            // A passkey signs in without the password
+            $user->passkeys()->where('created_at', '>=', $since)->delete();
+        });
+
+        event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGE_REVERTED));
+
+        return true;
+    }
+
+    private static function hash(string $email): string
+    {
+        return hash('sha256', $email);
+    }
+}
