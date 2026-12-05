@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\AccountDeletions\AccountDeletion;
 use App\EmailChanges\EmailChange;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,6 +23,7 @@ class ProfileController extends Controller
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'pendingEmail' => $request->user()->pending_email,
             'contactEmail' => config('privacy.email'),
+            'deleteAt' => $request->user()->delete_at?->toIso8601String(),
             'status' => session('status'),
         ]);
     }
@@ -44,7 +45,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Delete the user's account.
+     * Ask to delete the account: it happens a week later (AccountDeletion).
      */
     public function destroy(Request $request): RedirectResponse
     {
@@ -52,15 +53,8 @@ class ProfileController extends Controller
             'password' => ['required', 'current_password'],
         ]);
 
-        $user = $request->user();
+        AccountDeletion::request($request->user());
 
-        Auth::logout();
-
-        $user->delete();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return Redirect::to('/');
+        return Redirect::route('profile.edit');
     }
 }

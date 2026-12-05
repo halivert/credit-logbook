@@ -29,6 +29,8 @@ class SecurityEvent extends Model
     public const EMAIL_CHANGED = 'email_changed';
     /** Taken back with the "not me" link sent to the previous address */
     public const EMAIL_CHANGE_REVERTED = 'email_change_reverted';
+    public const ACCOUNT_DELETION_REQUESTED = 'account_deletion_requested';
+    public const ACCOUNT_DELETION_CANCELLED = 'account_deletion_cancelled';
     public const TWO_FACTOR_ENABLED = 'two_factor_enabled';
     public const TWO_FACTOR_DISABLED = 'two_factor_disabled';
     public const RECOVERY_CODES_GENERATED = 'recovery_codes_generated';

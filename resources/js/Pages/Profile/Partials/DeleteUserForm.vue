@@ -5,8 +5,16 @@ import InputLabel from "@/Components/InputLabel.vue"
 import Modal from "@/Components/Modal.vue"
 import SecondaryButton from "@/Components/SecondaryButton.vue"
 import TextInput from "@/Components/TextInput.vue"
-import { useForm } from "@inertiajs/vue3"
+import { useFormat } from "@/format"
+import { Link, useForm } from "@inertiajs/vue3"
 import { nextTick, ref } from "vue"
+
+defineProps<{
+    /** When an asked for deletion happens */
+    deleteAt?: string | null
+}>()
+
+const { toDateTime } = useFormat()
 
 const confirmingUserDeletion = ref(false)
 const passwordInput = ref<HTMLInputElement | null>(null)
@@ -48,11 +56,27 @@ const closeModal = () => {
 
             <p class="mt-1 text-small text-muted">
                 Se borran para siempre tus tarjetas, compras, pagos,
-                conciliaciones y passkeys. No se puede deshacer.
+                conciliaciones y passkeys. Se hace una semana después de
+                pedirlo; hasta entonces puedes cancelarlo.
             </p>
         </header>
 
-        <DangerButton @click="confirmUserDeletion">Borrar cuenta</DangerButton>
+        <div v-if="deleteAt" class="space-y-3">
+            <p class="font-medium text-warning">
+                Tu cuenta se borrará el {{ toDateTime(deleteAt) }}.
+            </p>
+            <Link
+                :href="route('account-deletion.destroy')"
+                method="delete"
+                as="button"
+                class="link"
+                preserve-scroll
+            >
+                No borrar mi cuenta
+            </Link>
+        </div>
+
+        <DangerButton v-else @click="confirmUserDeletion">Borrar cuenta</DangerButton>
 
         <Modal :show="confirmingUserDeletion" @close="closeModal">
             <div class="p-6">
@@ -63,9 +87,10 @@ const closeModal = () => {
                 </h2>
 
                 <p class="mt-1 text-small text-muted">
-                    Se borran para siempre tus tarjetas, compras, pagos,
-                    conciliaciones y passkeys. Escribe tu contraseña para
-                    confirmar.
+                    En una semana se borran para siempre tus tarjetas,
+                    compras, pagos, conciliaciones y passkeys. Te mandaremos
+                    un correo para cancelarlo si cambias de opinión. Escribe
+                    tu contraseña para confirmar.
                 </p>
 
                 <div class="mt-6">

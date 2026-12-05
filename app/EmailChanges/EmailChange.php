@@ -5,6 +5,7 @@ namespace App\EmailChanges;
 use App\Models\User;
 use App\Notifications\ConfirmNewEmail;
 use App\Notifications\EmailChangeRequested;
+use App\Security\AccountActivity;
 use App\Security\SecurityEvent;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -44,7 +45,7 @@ final class EmailChange
         Notification::route('mail', $currentEmail)
             ->notify(new EmailChangeRequested($user->pending_email, self::notMeUrl($user, $currentEmail, now())));
 
-        event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGE_REQUESTED));
+        event(new AccountActivity($user, SecurityEvent::EMAIL_CHANGE_REQUESTED));
     }
 
     public static function cancel(User $user): void
@@ -115,7 +116,7 @@ final class EmailChange
             'email_verified_at' => now(),
         ])->save();
 
-        event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGED));
+        event(new AccountActivity($user, SecurityEvent::EMAIL_CHANGED));
 
         return true;
     }
@@ -136,6 +137,8 @@ final class EmailChange
             $user->forceFill([
                 'email' => $previousEmail,
                 'pending_email' => null,
+                // Deleting it may have been next
+                'delete_at' => null,
                 'email_reverted_at' => now(),
                 'email_reverted_request_at' => $requestedAt,
                 'email_verified_at' => $user->email === $previousEmail ? $user->email_verified_at : now(),
@@ -155,7 +158,7 @@ final class EmailChange
             $user->passkeys()->delete();
         });
 
-        event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGE_REVERTED));
+        event(new AccountActivity($user, SecurityEvent::EMAIL_CHANGE_REVERTED));
 
         return true;
     }

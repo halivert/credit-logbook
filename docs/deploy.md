@@ -145,14 +145,17 @@ SPF; si un día usas dos proveedores, inclúyelos en el mismo.
 ## 5. Worker y scheduler
 
 - *Queues*: conexión `redis`, cola `default`, `--tries=3`. Manda los correos
-  de restablecer contraseña, para que la página no espere al servidor de
-  correo; sin worker, esos correos no salen.
+  de restablecer contraseña, de cambio de correo y de borrado de cuenta, para
+  que la página no espere al servidor de correo; sin worker, esos correos no
+  salen.
 - *Scheduler*: cada minuto, usuario `tarjetero` (el del sitio aislado), con la ruta completa (el cron
   no corre desde la carpeta del sitio; sin ella falla con *Could not open
   input file: artisan*):
   `php8.4 /home/tarjetero/tarjetero.halivert.dev/current/artisan schedule:run`
   (con `current/`, la versión activa). Corre los
-  respaldos, la limpieza de eventos de seguridad viejos y las alertas.
+  respaldos, la limpieza de eventos de seguridad viejos, las alertas y el
+  borrado de las cuentas que lo pidieron hace una semana (`accounts:delete`):
+  sin scheduler, esas cuentas no se borran.
 
 ## 6. Usuarios
 

@@ -113,8 +113,10 @@ defineProps<{
                 <h2 class="section-label text-body">Tus derechos</h2>
                 <p>
                     Puedes borrar tus tarjetas o tu cuenta completa cuando
-                    quieras desde la aplicación: se borran para siempre. Las
-                    copias de respaldo se eliminan en un máximo de 30 días.
+                    quieras desde la aplicación: se borran para siempre. La
+                    cuenta se borra una semana después de pedirlo, para que
+                    puedas cancelarlo si no fuiste tú. Las copias de respaldo
+                    se eliminan en un máximo de 30 días.
                 </p>
                 <p>
                     También puedes pedir acceso a tus datos, corregirlos,

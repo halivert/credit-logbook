@@ -36,6 +36,8 @@ const descriptions: Record<string, string> = {
     email_change_requested: "Pidieron cambiar el correo de la cuenta",
     email_changed: "Correo de la cuenta cambiado",
     email_change_reverted: "Cuenta recuperada desde el aviso de cambio de correo",
+    account_deletion_requested: "Se pidió borrar la cuenta",
+    account_deletion_cancelled: "Se canceló el borrado de la cuenta",
     two_factor_enabled: "Verificación en dos pasos activada",
     two_factor_disabled: "Verificación en dos pasos desactivada",
     recovery_codes_generated: "Nuevos códigos de recuperación",

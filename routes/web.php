@@ -1,5 +1,6 @@
 <?php
 
+use App\AccountDeletions\AccountDeletionController;
 use App\CreditCards\CreditCardController;
 use App\EmailChanges\EmailChangeController;
 use App\Http\Controllers\ProfileController;
@@ -65,8 +66,9 @@ Route::get('/.well-known/security.txt', function () {
     return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
 })->name('security.txt');
 
-// Links from the emails of an email change: opened anywhere, signed in or
-// not. "Not me" asks first and acts on POST (mail scanners open links).
+// Links from the emails of an email change or a deletion: opened anywhere,
+// signed in or not. They ask first and act on POST (mail scanners open
+// links).
 Route::middleware(['signed', 'throttle:6,1'])->group(function () {
     Route::get('/correo/confirmar/{user}', [EmailChangeController::class, 'confirm'])
         ->name('email-change.confirm');
@@ -76,6 +78,13 @@ Route::middleware(['signed', 'throttle:6,1'])->group(function () {
 
     Route::post('/correo/no-fui-yo/{user}', [EmailChangeController::class, 'notMe'])
         ->name('email-change.not-me.store');
+
+    // From the email of a requested deletion; asks first too
+    Route::get('/cuenta/no-borrar/{user}', [AccountDeletionController::class, 'show'])
+        ->name('account-deletion.cancel');
+
+    Route::post('/cuenta/no-borrar/{user}', [AccountDeletionController::class, 'cancel'])
+        ->name('account-deletion.cancel.store');
 });
 
 // URLs in Spanish (without accents, they break when copied); route names
@@ -101,6 +110,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::delete('/perfil/correo', [EmailChangeController::class, 'cancel'])
         ->name('email-change.cancel');
+
+    Route::delete('/perfil/borrado', [AccountDeletionController::class, 'destroy'])
+        ->name('account-deletion.destroy');
 
     Route::get('/perfil/seguridad', [SecurityController::class, 'edit'])
         ->middleware('password.confirm')

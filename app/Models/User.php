@@ -73,6 +73,7 @@ class User extends Authenticatable implements PasskeyUser
         'email_verified_at' => 'datetime',
         'email_reverted_at' => 'datetime',
         'email_reverted_request_at' => 'datetime',
+        'delete_at' => 'datetime',
         'password' => 'hashed',
         'subscription' => Subscription::class,
     ];

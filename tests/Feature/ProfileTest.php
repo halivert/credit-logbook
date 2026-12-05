@@ -55,7 +55,7 @@ class ProfileTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-    public function test_user_can_delete_their_account(): void
+    public function test_user_can_ask_to_delete_their_account(): void
     {
         $user = User::factory()->create();
 
@@ -67,10 +67,10 @@ class ProfileTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
+            ->assertRedirect(route('profile.edit'));
 
-        $this->assertGuest();
-        $this->assertNull($user->fresh());
+        // It happens a week later (see AccountDeletionTest)
+        $this->assertNotNull($user->fresh()->delete_at);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
@@ -88,7 +88,7 @@ class ProfileTest extends TestCase
             ->assertSessionHasErrors('password')
             ->assertRedirect(route('profile.edit'));
 
-        $this->assertNotNull($user->fresh());
+        $this->assertNull($user->fresh()->delete_at);
     }
 
     public function test_deleting_the_account_deletes_its_financial_data(): void
@@ -102,10 +102,11 @@ class ProfileTest extends TestCase
 
         $this->actingAs($user)
             ->delete(route('profile.destroy'), ['password' => 'password'])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
+            ->assertSessionHasNoErrors();
 
-        $this->assertGuest();
+        $this->travel(7)->days();
+        $this->artisan('accounts:delete')->assertSuccessful();
+
         $this->assertModelMissing($user);
         $this->assertDatabaseCount('credit_cards', 0);
         $this->assertDatabaseCount('purchases', 0);

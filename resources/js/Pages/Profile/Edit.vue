@@ -9,6 +9,7 @@ defineProps<{
     mustVerifyEmail?: boolean
     pendingEmail?: string | null
     contactEmail?: string | null
+    deleteAt?: string | null
     status?: string
 }>()
 </script>
@@ -61,7 +62,7 @@ defineProps<{
                 <div
                     class="card is-compact"
                 >
-                    <DeleteUserForm class="max-w-xl" />
+                    <DeleteUserForm :delete-at="deleteAt" class="max-w-xl" />
                 </div>
             </div>
         </div>
