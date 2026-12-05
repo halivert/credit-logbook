@@ -5,6 +5,7 @@ namespace Tests\Feature\Purchases;
 use App\CreditCards\CreditCard;
 use App\Models\User;
 use App\Purchases\Purchase;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
@@ -188,6 +189,29 @@ class PurchaseTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('baseInstallmentAmount', '100.00')
             );
+    }
+
+    #[Test]
+    public function an_empty_installment_is_the_even_split_when_editing_too(): void
+    {
+        $purchase = Purchase::factory()->for($this->creditCard)->create([
+            'amount' => 1200,
+            'installment_count' => 12,
+            'installment_amount' => 100,
+        ]);
+
+        $this->actingAs($this->creditCard->user)
+            ->put(route('purchases.update', $purchase), [
+                'concept' => $purchase->concept,
+                'date' => today()->toDateString(),
+                'amount' => '1000',
+                'installment_count' => 3,
+                'installment_amount' => '',
+            ])
+            ->assertSessionHasNoErrors();
+
+        // 1000 / 3, rounded up as the bank does
+        $this->assertSame(33334, Money::toCents($purchase->fresh()->getRawOriginal('installment_amount')));
     }
 
     #[Test]

@@ -34,7 +34,8 @@ class UpdatePurchaseRequest extends FormRequest
         if ($this->purchase->is_installment_purchase) {
             return [
                 ...$rules,
-                'installment_amount' => ['required', ...Money::rules(), 'lte:amount'],
+                // Empty: the even split, as when it's created
+                'installment_amount' => ['nullable', ...Money::rules(), 'lte:amount'],
                 'installment_count' => ['required', 'integer', 'min:1', 'max:'.StorePurchaseRequest::MAX_INSTALLMENTS],
                 'commission' => ['nullable', ...Money::rules('0')],
                 'interest_rate' => ['nullable', 'decimal:0,2', 'min:0', 'max:200'],
@@ -67,6 +68,14 @@ class UpdatePurchaseRequest extends FormRequest
 
         if ($this->purchase->is_refund) {
             $validated['amount'] = -abs($validated['amount']);
+        }
+
+        if ($this->purchase->is_installment_purchase) {
+            $validated['installment_amount'] = InstallmentPlan::installmentOrEven(
+                $validated['installment_amount'] ?? null,
+                $validated['amount'],
+                (int) $validated['installment_count'],
+            );
         }
 
         return data_get($validated, $key, $default);
