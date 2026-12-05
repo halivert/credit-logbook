@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Subscription;
-use App\Models\User;
+use App\Plans\LifetimeOffer;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,13 +14,25 @@ class PricingController extends Controller
     {
         abort_unless(config('plans.pricing_page'), 404);
 
-        $sold = User::query()->where('subscription', Subscription::Lifetime)->count();
+        $seatsLeft = LifetimeOffer::seatsLeft();
 
         return Inertia::render('Pricing', [
             'freeCardLimit' => Subscription::Free->cardLimit(),
-            'prices' => config('plans.prices'),
-            'lifetimeSeatsLeft' => max(0, config('plans.lifetime_seats') - $sold),
+            'pro' => [
+                'monthly' => config('plans.prices.pro_monthly'),
+                'yearly' => config('plans.prices.pro_yearly'),
+            ],
+            // While there are founder seats: their price and how many are
+            // left; after them, the regular price and no count
+            'lifetime' => [
+                'price' => LifetimeOffer::price(),
+                'founder' => $seatsLeft > 0,
+                'seats' => LifetimeOffer::seats(),
+                'seatsLeft' => $seatsLeft > 0 ? $seatsLeft : null,
+            ],
+            'sourceUrl' => config('plans.source_url'),
             'currentPlan' => $request->user()?->plan(),
+            'lifetimeFounder' => (bool) $request->user()?->lifetime_founder,
         ]);
     }
 }

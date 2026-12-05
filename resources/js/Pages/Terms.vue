@@ -5,6 +5,8 @@ import ApplicationLogo from "@/Components/ApplicationLogo.vue"
 defineProps<{
     owner: string | null
     email: string | null
+    /** The code, AGPL-3.0-or-later */
+    sourceUrl: string
 }>()
 </script>
 
@@ -21,7 +23,7 @@ defineProps<{
             <header>
                 <h1 class="text-title">Términos de uso</h1>
                 <p class="text-small text-muted">
-                    Última actualización: 28 de noviembre de 2026
+                    Última actualización: 4 de diciembre de 2026
                 </p>
             </header>
 
@@ -122,8 +124,32 @@ defineProps<{
                 <h2 class="section-label text-body">Versión beta</h2>
                 <p>
                     Tarjetero está en beta y se ofrece tal cual: puede tener
-                    errores, cambiar o dejar de estar disponible. Si fuera a
-                    cerrar, te avisaremos con anticipación.
+                    errores o cambiar.
+                </p>
+            </section>
+
+            <section class="card is-compact space-y-3">
+                <h2 class="section-label text-body">Planes de por vida</h2>
+                <p>
+                    Los planes de un solo pago son “de por vida”: quiere decir
+                    la vida del servicio, no la de una persona. Duran mientras
+                    Tarjetero exista e incluyen todo lo que tiene hoy y lo que
+                    se agregue.
+                </p>
+            </section>
+
+            <section class="card is-compact space-y-3">
+                <h2 class="section-label text-body">Si Tarjetero cierra</h2>
+                <p>
+                    Te avisaremos con al menos 3 meses de anticipación, y en ese
+                    tiempo podrás exportar tu información.
+                </p>
+                <p>
+                    Además, Tarjetero es código abierto con versión hospedada: el
+                    código completo está en
+                    <a :href="sourceUrl" class="link" rel="noopener">GitHub</a>
+                    con licencia AGPL-3.0-or-later, así que cualquiera puede
+                    hospedarlo por su cuenta.
                 </p>
             </section>
 

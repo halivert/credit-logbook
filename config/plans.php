@@ -1,8 +1,10 @@
 <?php
 
 /**
- * What the plans cost, shown on /precios. Nothing charges yet: the page is
- * behind a flag until payments and invoices are sorted out.
+ * What the plans cost, shown on /precios. Every plan has every feature: they
+ * differ only in how many cards can be written to (App\Enums\Subscription).
+ * Nothing charges yet: the page is behind a flag until payments and
+ * invoices are sorted out.
  */
 return [
 
@@ -11,12 +13,18 @@ return [
 
     // Mexican pesos, IVA included (prices to consumers must show the total)
     'prices' => [
-        'pro_monthly' => 49,
-        'pro_yearly' => 490,
-        'lifetime' => 1290,
+        'pro_monthly' => 59,
+        'pro_yearly' => 499,
+        // Lifetime: the first `lifetime_founder_seats` pay this...
+        'lifetime_founder' => 999,
+        // ...and whoever comes after, this. Same plan, only the price changes
+        'lifetime' => 1499,
     ],
 
-    // Lifetime is a launch offer: only this many are sold
-    'lifetime_seats' => 100,
+    // Lifetime at the founder price, with the founder badge, for this many
+    'lifetime_founder_seats' => 50,
+
+    // Self-hosted: the whole code, AGPL-3.0-or-later
+    'source_url' => 'https://github.com/halivert/credit-logbook',
 
 ];

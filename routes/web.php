@@ -45,6 +45,7 @@ Route::get('/invitacion/{user}', InvitationController::class)
 Route::get('/terminos', fn () => Inertia::render('Terms', [
     'owner' => config('privacy.owner'),
     'email' => config('privacy.email'),
+    'sourceUrl' => config('plans.source_url'),
 ]))->name('terms');
 
 // Aviso de privacidad (LFPDPPP)

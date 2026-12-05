@@ -76,6 +76,7 @@ class User extends Authenticatable implements PasskeyUser
         'delete_at' => 'datetime',
         'password' => 'hashed',
         'subscription' => Subscription::class,
+        'lifetime_founder' => 'boolean',
     ];
 
     /**
@@ -85,6 +86,7 @@ class User extends Authenticatable implements PasskeyUser
      */
     protected $attributes = [
         'subscription' => Subscription::Free,
+        'lifetime_founder' => false,
     ];
 
     /**

@@ -9,10 +9,20 @@ type Plan = "Free" | "Pro" | "Lifetime" | "Founder"
 const props = defineProps<{
     freeCardLimit: number
     /** Mexican pesos, IVA included */
-    prices: { pro_monthly: number; pro_yearly: number; lifetime: number }
-    lifetimeSeatsLeft: number
+    pro: { monthly: number; yearly: number }
+    /** Founder price and seats left while there are any; then the regular price */
+    lifetime: {
+        price: number
+        founder: boolean
+        seats: number
+        seatsLeft: number | null
+    }
+    /** The code, AGPL-3.0-or-later */
+    sourceUrl: string
     /** null for guests */
     currentPlan: Plan | null
+    /** Bought Lifetime at the founder price */
+    lifetimeFounder: boolean
 }>()
 
 const pesos = new Intl.NumberFormat("es-MX", {
@@ -21,39 +31,47 @@ const pesos = new Intl.NumberFormat("es-MX", {
     maximumFractionDigits: 0,
 })
 
-const monthsFree = computed(() =>
-    Math.round(12 - props.prices.pro_yearly / props.prices.pro_monthly),
+/** Paying the year against twelve months */
+const yearlySaving = computed(() =>
+    Math.round((1 - props.pro.yearly / (props.pro.monthly * 12)) * 100),
 )
 
 const plans = computed(() => [
     {
         id: "Free",
         name: "Gratis",
+        badge: null,
         price: pesos.format(0),
         period: "siempre",
         note: null,
         points: [
-            `Hasta ${props.freeCardLimit} tarjetas`,
+            `Editas hasta ${props.freeCardLimit} tarjetas`,
             "Todas las funciones",
         ],
     },
     {
         id: "Pro",
         name: "Pro",
-        price: pesos.format(props.prices.pro_monthly),
+        badge: null,
+        price: pesos.format(props.pro.monthly),
         period: "al mes",
-        note: `o ${pesos.format(props.prices.pro_yearly)} al año: ${monthsFree.value} meses gratis`,
-        points: ["Tarjetas ilimitadas", "Todas las funciones"],
+        note: `o ${pesos.format(props.pro.yearly)} al año: ahorras ${yearlySaving.value}%`,
+        points: ["Tarjetas sin límite", "Todas las funciones"],
     },
     {
         id: "Lifetime",
-        name: "De por vida",
-        price: pesos.format(props.prices.lifetime),
+        name: props.lifetime.founder ? "Lifetime fundador" : "Pago único",
+        badge: props.lifetime.founder ? "Fundador" : null,
+        price: pesos.format(props.lifetime.price),
         period: "un solo pago",
-        note: props.lifetimeSeatsLeft
-            ? `Solo para los primeros: quedan ${props.lifetimeSeatsLeft}`
-            : "Agotado",
-        points: ["Pro mientras Tarjetero exista", "Sin pagos mensuales"],
+        note: props.lifetime.seatsLeft
+            ? `Solo los primeros ${props.lifetime.seats}: quedan ${props.lifetime.seatsLeft} de ${props.lifetime.seats}`
+            : null,
+        points: [
+            "Tarjetas sin límite, de por vida",
+            "Todo lo que tiene Tarjetero hoy y lo que se agregue",
+            "Sin pagos mensuales",
+        ],
     },
 ])
 </script>
@@ -72,8 +90,8 @@ const plans = computed(() => [
                 <h1 class="text-title">Precios</h1>
                 <p class="text-muted">
                     Todos los planes tienen todo: compras a meses, pagos, cuánto
-                    pagar para no generar intereses y conciliación. Solo cambia
-                    cuántas tarjetas llevas.
+                    pagar para no generar intereses, conciliación y apartados.
+                    Solo cambia cuántas tarjetas puedes editar.
                 </p>
             </header>
 
@@ -81,7 +99,7 @@ const plans = computed(() => [
                 v-if="currentPlan === 'Founder'"
                 class="reading notice is-success text-small"
             >
-                Eres de los fundadores: Tarjetero es gratis para ti y sin
+                Probaste Tarjetero durante la beta: es gratis para ti y sin
                 límite de tarjetas, como te prometimos.
             </p>
 
@@ -93,6 +111,9 @@ const plans = computed(() => [
                 >
                     <header>
                         <h2 class="section-label text-body">{{ plan.name }}</h2>
+                        <p v-if="plan.badge" class="mt-1 text-note text-success">
+                            {{ plan.badge }}
+                        </p>
                         <p class="mt-2">
                             <span class="text-title">{{ plan.price }}</span>
                             <span class="text-small text-muted">
@@ -114,7 +135,11 @@ const plans = computed(() => [
                         v-if="currentPlan === plan.id"
                         class="mt-auto text-note text-success"
                     >
-                        Tu plan
+                        Tu plan{{
+                            plan.id === "Lifetime" && lifetimeFounder
+                                ? " · fundador"
+                                : ""
+                        }}
                     </p>
                     <p
                         v-else-if="plan.id !== 'Free'"
@@ -134,9 +159,23 @@ const plans = computed(() => [
                 </p>
             </section>
 
+            <section class="reading card is-compact space-y-3">
+                <h2 class="section-label text-body">Hospédalo tú</h2>
+                <p>
+                    Tarjetero es código abierto con versión hospedada. El código
+                    completo está en
+                    <a :href="sourceUrl" class="link" rel="noopener">GitHub</a>
+                    con licencia AGPL-3.0-or-later: puedes hospedarlo por tu
+                    cuenta gratis.
+                </p>
+            </section>
+
             <p class="reading text-small text-muted">
-                Precios en pesos mexicanos, IVA incluido. Tarjetero no se
-                conecta a tu banco ni hace pagos.
+                Precios en pesos mexicanos, IVA incluido. “De por vida” es
+                mientras exista el servicio (ver los
+                <Link :href="route('terms')" class="link"
+                    >términos de uso</Link
+                >). Tarjetero no se conecta a tu banco ni hace pagos.
             </p>
         </main>
 
