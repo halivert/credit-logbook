@@ -43,10 +43,9 @@ class PasswordChangeSessionsTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_changing_the_password_revokes_api_tokens_and_remember_me(): void
+    public function test_changing_the_password_revokes_remember_me(): void
     {
         $user = User::factory()->create(['remember_token' => 'old-remember-token']);
-        $user->createToken('Phone');
 
         $this->actingAs($user)
             ->put(route('user-password.update'), [
@@ -56,14 +55,12 @@ class PasswordChangeSessionsTest extends TestCase
             ])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame(0, $user->tokens()->count());
         $this->assertNotSame('old-remember-token', $user->fresh()->remember_token);
     }
 
-    public function test_resetting_the_password_revokes_api_tokens(): void
+    public function test_resetting_the_password_revokes_remember_me(): void
     {
         $user = User::factory()->create(['remember_token' => 'old-remember-token']);
-        $user->createToken('Phone');
 
         $this->post(route('password.update'), [
             'token' => Password::broker()->createToken($user),
@@ -72,7 +69,6 @@ class PasswordChangeSessionsTest extends TestCase
             'password_confirmation' => 'a-new-password',
         ])->assertSessionHasNoErrors();
 
-        $this->assertSame(0, $user->tokens()->count());
         $this->assertNotSame('old-remember-token', $user->fresh()->remember_token);
     }
 

@@ -34,9 +34,6 @@ class UpdateUserPassword implements UpdatesUserPasswords
             'remember_token' => Str::random(60),
         ])->save();
 
-        // Whoever had the old password may have made a token with it
-        $user->tokens()->delete();
-
         // Other sessions are closed by auth.session (the hash changed). This
         // keeps the device making the change signed in: it requeues its
         // remember cookie with the new token, and auth.session on this route
