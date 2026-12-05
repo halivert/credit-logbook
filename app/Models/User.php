@@ -30,6 +30,20 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use HasApiTokens, HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
+     * What reaches the browser and API clients about the signed in user
+     * (HandleInertiaRequests, /api/v1/user): a whitelist.
+     *
+     * @var list<string>
+     */
+    public const PUBLIC_ATTRIBUTES = [
+        'id',
+        'name',
+        'username',
+        'email',
+        'email_verified_at',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var array<int, string>

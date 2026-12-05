@@ -1,7 +1,7 @@
 <?php
 
 use App\API\LoginController;
-use Illuminate\Http\Request;
+use App\API\UserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,9 +15,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/v1/user', function (Request $request) {
-    return $request->user();
-});
+Route::middleware('auth:sanctum')->get('/v1/user', [UserController::class, 'show']);
 
 Route::post('/v1/login', [LoginController::class, 'store'])
     ->middleware('throttle:login');

@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Requests\LoginRequest;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class LoginController extends Controller
 {
@@ -53,12 +54,13 @@ class LoginController extends Controller
 
     public function destroy(Request $request): JsonResponse
     {
-        $tokenId = str($request->header('Authorization'))
-            ->before('|')
-            ->after('Bearer')
-            ->trim();
+        // The token Sanctum checked, not one read from the header. Signed in
+        // with the session cookie there's no token to delete.
+        $token = $request->user()->currentAccessToken();
 
-        $request->user()->tokens()->where('id', $tokenId)->delete();
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
 
         return response()->json(null, 204);
     }
