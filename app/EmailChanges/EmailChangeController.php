@@ -43,9 +43,13 @@ class EmailChangeController extends Controller
      * The "not me" link asks before acting: mail scanners open links, and
      * this one closes sessions and resets the password.
      */
-    public function showNotMe(Request $request, User $user): Response
+    public function showNotMe(Request $request, User $user): Response|RedirectResponse
     {
         $this->previousEmail($request);
+
+        if (! EmailChange::notMeIsValid($user, $this->requestedAt($request))) {
+            return $this->notMeRefused();
+        }
 
         return Inertia::render('Auth/EmailChangeNotMe', [
             'action' => $request->fullUrl(),
@@ -55,11 +59,16 @@ class EmailChangeController extends Controller
     public function notMe(Request $request, User $user): RedirectResponse
     {
         $previousEmail = $this->previousEmail($request);
+        $requestedAt = $this->requestedAt($request);
+
+        if (! EmailChange::notMeIsValid($user, $requestedAt)) {
+            return $this->notMeRefused();
+        }
 
         // Reset links someone may have asked for with the new address
         Password::broker(config('fortify.passwords'))->deleteToken($user);
 
-        if (! EmailChange::revert($user, $previousEmail, Carbon::createFromTimestamp($request->integer('since')))) {
+        if (! EmailChange::revert($user, $previousEmail, $requestedAt)) {
             return redirect()->route('login')->with('status', 'No pudimos recuperar la cuenta desde este enlace: '
                 .'ese correo ya tiene otra cuenta.'.(config('privacy.email') ? ' Escríbenos a '.config('privacy.email').'.' : ''));
         }
@@ -75,6 +84,17 @@ class EmailChangeController extends Controller
             'token' => Password::broker(config('fortify.passwords'))->createToken($user),
             'email' => $user->email,
         ]);
+    }
+
+    private function notMeRefused(): RedirectResponse
+    {
+        return redirect()->route('login')->with('status', 'Este enlace ya no sirve: la cuenta se recuperó desde un aviso anterior.'
+            .(config('privacy.email') ? ' Si fuiste tú, escríbenos a '.config('privacy.email').'.' : ''));
+    }
+
+    private function requestedAt(Request $request): Carbon
+    {
+        return Carbon::createFromTimestamp($request->integer('requested'));
     }
 
     private function previousEmail(Request $request): string

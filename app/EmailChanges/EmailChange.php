@@ -32,7 +32,6 @@ final class EmailChange
 
     public static function request(User $user, string $newEmail): void
     {
-        $requestedAt = now();
         $currentEmail = $user->email;
 
         $user->forceFill(['pending_email' => Str::lower($newEmail)])->save();
@@ -43,7 +42,7 @@ final class EmailChange
             ->notify(new ConfirmNewEmail(self::confirmUrl($user)));
 
         Notification::route('mail', $currentEmail)
-            ->notify(new EmailChangeRequested($user->pending_email, self::notMeUrl($user, $currentEmail, $requestedAt)));
+            ->notify(new EmailChangeRequested($user->pending_email, self::notMeUrl($user, $currentEmail, now())));
 
         event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGE_REQUESTED));
     }
@@ -63,16 +62,34 @@ final class EmailChange
     }
 
     /**
-     * Carries the address to go back to (encrypted: links end up in logs)
-     * and when the change was asked for.
+     * Carries the address it was sent to, to go back to it whatever changed
+     * since (encrypted: links end up in logs), and when the change was
+     * asked for.
      */
     public static function notMeUrl(User $user, string $previousEmail, Carbon $requestedAt): string
     {
         return URL::temporarySignedRoute(
             'email-change.not-me',
             now()->addDays(self::NOT_ME_DAYS),
-            ['user' => $user, 'email' => Crypt::encryptString($previousEmail), 'since' => $requestedAt->getTimestamp()],
+            [
+                'user' => $user,
+                'email' => Crypt::encryptString($previousEmail),
+                'requested' => $requestedAt->getTimestamp(),
+            ],
         );
+    }
+
+    /**
+     * The earliest address wins. After A→B→C, B's link reached whoever
+     * made the changes: once A took the account back, links of changes
+     * asked for after A's and before that can't take it again. Changes
+     * asked for later have their own.
+     */
+    public static function notMeIsValid(User $user, Carbon $requestedAt): bool
+    {
+        return $user->email_reverted_at === null
+            || $requestedAt->lte($user->email_reverted_request_at)
+            || $requestedAt->gt($user->email_reverted_at);
     }
 
     /**
@@ -108,40 +125,34 @@ final class EmailChange
      * cancelled or undone, and every way in that whoever made it may have
      * goes. False when the previous address has another account by now.
      */
-    public static function revert(User $user, string $previousEmail, Carbon $since): bool
+    public static function revert(User $user, string $previousEmail, Carbon $requestedAt): bool
     {
         if ($user->email !== $previousEmail
             && User::query()->where('email', $previousEmail)->whereKeyNot($user->getKey())->exists()) {
             return false;
         }
 
-        DB::transaction(function () use ($user, $previousEmail, $since) {
+        DB::transaction(function () use ($user, $previousEmail, $requestedAt) {
             $user->forceFill([
                 'email' => $previousEmail,
                 'pending_email' => null,
+                'email_reverted_at' => now(),
+                'email_reverted_request_at' => $requestedAt,
                 'email_verified_at' => $user->email === $previousEmail ? $user->email_verified_at : now(),
                 // Nobody knows it: the password they had stops working, and
                 // auth.session closes every session (the hash changed)
                 'password' => Hash::make(Str::random(64)),
                 'remember_token' => Str::random(60),
-            ]);
+                // With the password they could have set up two factor (it'd
+                // lock the owner out) or a passkey (it signs in without the
+                // password), before asking for the change too. None is kept;
+                // the owner sets theirs up again.
+                'two_factor_secret' => null,
+                'two_factor_recovery_codes' => null,
+                'two_factor_confirmed_at' => null,
+            ])->save();
 
-            // Two factor set up since then may be theirs, and would lock the
-            // owner out; they turn it on again
-            $confirmedAt = $user->two_factor_confirmed_at ? Carbon::parse($user->two_factor_confirmed_at) : null;
-
-            if ($confirmedAt?->gte($since) || ($user->two_factor_secret && ! $confirmedAt)) {
-                $user->forceFill([
-                    'two_factor_secret' => null,
-                    'two_factor_recovery_codes' => null,
-                    'two_factor_confirmed_at' => null,
-                ]);
-            }
-
-            $user->save();
-
-            // A passkey signs in without the password
-            $user->passkeys()->where('created_at', '>=', $since)->delete();
+            $user->passkeys()->delete();
         });
 
         event(new EmailChangeActivity($user, SecurityEvent::EMAIL_CHANGE_REVERTED));

@@ -197,21 +197,18 @@ class EmailChangeTest extends TestCase
     public function test_not_me_cancels_the_change_and_closes_every_way_in(): void
     {
         $user = User::factory()->create(['email' => 'ana@example.com', 'remember_token' => 'old']);
-        $ownPasskey = $this->passkeyFor($user, 'Mi iPhone');
-        $this->travel(1)->minutes();
 
-        $this->requestChange($user);
-        $notMe = $this->notMeUrl($user);
-        $oldSession = ['password_hash_web' => Auth::guard('web')->hashPasswordForCookie($user->fresh()->password)];
-
-        // What whoever asked for it set up afterwards
-        $this->travel(1)->minutes();
-        $theirPasskey = $this->passkeyFor($user, 'Ajena');
+        // Set up with the password before asking for the change, or after
+        $passkey = $this->passkeyFor($user, 'Ajena');
         $user->forceFill([
             'two_factor_secret' => encrypt('SECRET'),
             'two_factor_recovery_codes' => encrypt('["CODE"]'),
             'two_factor_confirmed_at' => now(),
         ])->save();
+
+        $this->requestChange($user);
+        $notMe = $this->notMeUrl($user);
+        $oldSession = ['password_hash_web' => Auth::guard('web')->hashPasswordForCookie($user->fresh()->password)];
 
         $this->flushSession();
         Auth::forgetGuards();
@@ -224,9 +221,9 @@ class EmailChangeTest extends TestCase
         $this->assertNull($user->pending_email);
         $this->assertNotSame('old', $user->remember_token);
         $this->assertFalse(Hash::check('password', $user->password));
+        $this->assertNull($user->two_factor_secret);
         $this->assertNull($user->two_factor_confirmed_at);
-        $this->assertModelExists($ownPasskey);
-        $this->assertModelMissing($theirPasskey);
+        $this->assertModelMissing($passkey);
         $this->assertTrue($user->securityEvents()->where('type', SecurityEvent::EMAIL_CHANGE_REVERTED)->exists());
 
         // The session of whoever asked for it is closed
@@ -252,6 +249,75 @@ class EmailChangeTest extends TestCase
         $this->post($notMe)->assertRedirectContains('/nuevo-password/');
 
         $this->assertSame('ana@example.com', $user->fresh()->email);
+    }
+
+    public function test_after_chained_changes_the_first_address_takes_it_back_for_good(): void
+    {
+        $user = User::factory()->create(['email' => 'a@example.com']);
+
+        // A → B, confirmed
+        $this->requestChange($user, 'b@example.com');
+        $linkToA = $this->notMeUrl($user);
+        $this->get(EmailChange::confirmUrl($user->fresh()));
+
+        // B → C, confirmed: this notice reached B, whoever made the changes
+        $this->travel(1)->minutes();
+        Notification::fake();
+        $this->requestChange($user->fresh(), 'c@example.com');
+        $linkToB = $this->notMeUrl($user);
+        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->assertSame('c@example.com', $user->fresh()->email);
+
+        // A's link still works, and goes back to A
+        $this->travel(1)->minutes();
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->post($linkToA)->assertRedirectContains('/nuevo-password/');
+        $this->assertSame('a@example.com', $user->fresh()->email);
+
+        // B's can't take it again
+        $this->post($linkToB)->assertRedirect(route('login'));
+        $this->assertSame('a@example.com', $user->fresh()->email);
+
+        // And A's keeps working
+        $this->post($linkToA)->assertRedirectContains('/nuevo-password/');
+        $this->assertSame('a@example.com', $user->fresh()->email);
+    }
+
+    public function test_a_later_change_has_its_own_way_back(): void
+    {
+        $user = User::factory()->create(['email' => 'a@example.com']);
+        $this->requestChange($user, 'b@example.com');
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->post($this->notMeUrl($user));
+
+        // Months later the owner changes it for real
+        $this->travel(2)->months();
+        Notification::fake();
+        $user->forceFill(['password' => 'password'])->save();
+        $this->requestChange($user->fresh(), 'd@example.com');
+        $this->get(EmailChange::confirmUrl($user->fresh()));
+
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->post($this->notMeUrl($user))->assertRedirectContains('/nuevo-password/');
+        $this->assertSame('a@example.com', $user->fresh()->email);
+    }
+
+    public function test_two_accounts_waiting_for_the_same_address_the_first_to_confirm_gets_it(): void
+    {
+        $ana = User::factory()->create(['email' => 'ana@example.com']);
+        $beto = User::factory()->create(['email' => 'beto@example.com']);
+        $this->requestChange($ana, 'compartido@example.com');
+        $this->requestChange($beto, 'compartido@example.com');
+
+        $this->get(EmailChange::confirmUrl($beto->fresh()));
+        $this->get(EmailChange::confirmUrl($ana->fresh()));
+
+        $this->assertSame('compartido@example.com', $beto->fresh()->email);
+        $this->assertSame('ana@example.com', $ana->fresh()->email);
+        $this->assertNull($ana->fresh()->pending_email);
     }
 
     public function test_not_me_needs_the_signed_link(): void

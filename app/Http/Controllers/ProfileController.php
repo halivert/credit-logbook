@@ -22,6 +22,7 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'pendingEmail' => $request->user()->pending_email,
+            'contactEmail' => config('privacy.email'),
             'status' => session('status'),
         ]);
     }

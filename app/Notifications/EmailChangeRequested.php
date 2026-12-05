@@ -34,7 +34,7 @@ class EmailChangeRequested extends Notification implements ShouldQueue
             ->subject(config('app.name').': pidieron cambiar el correo de tu cuenta')
             ->line('Alguien que tiene tu contraseña pidió cambiar el correo de tu cuenta de '.config('app.name').' a '.self::mask($this->newEmail).'. El cambio se hace cuando lo confirmen desde ese correo; mientras, todo sigue llegando aquí.')
             ->line('Si fuiste tú, no tienes que hacer nada.')
-            ->line('Si no fuiste tú, recupera tu cuenta: se cancela el cambio (o se deshace si ya lo confirmaron), se cierran todas las sesiones y eliges una contraseña nueva. El enlace sirve '.EmailChange::NOT_ME_DAYS.' días.')
+            ->line('Si no fuiste tú, recupera tu cuenta: se cancela el cambio (o se deshace si ya lo confirmaron), se cierran todas las sesiones, se quitan las passkeys y la verificación en dos pasos, y eliges una contraseña nueva. El enlace sirve '.EmailChange::NOT_ME_DAYS.' días.')
             ->action('No fui yo', $this->notMeUrl);
 
         if ($contact = config('privacy.email')) {

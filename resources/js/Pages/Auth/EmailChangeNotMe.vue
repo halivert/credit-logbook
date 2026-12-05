@@ -24,8 +24,8 @@ const form = useForm({})
             <li>Tu cuenta vuelve a este correo y el cambio se cancela.</li>
             <li>Se cierran todas las sesiones, también la de quien lo pidió.</li>
             <li>
-                Se quitan las passkeys y la verificación en dos pasos que se
-                agregaron desde entonces.
+                Se quitan tus passkeys y la verificación en dos pasos; vuelve a
+                activarlas después.
             </li>
             <li>Eliges una contraseña nueva.</li>
         </ul>

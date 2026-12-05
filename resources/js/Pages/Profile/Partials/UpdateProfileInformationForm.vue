@@ -9,6 +9,7 @@ import { computed } from "vue"
 defineProps<{
     mustVerifyEmail?: Boolean
     pendingEmail?: string | null
+    contactEmail?: string | null
     status?: String
 }>()
 
@@ -99,6 +100,17 @@ const update = () => {
                     Para cambiar tu correo, confirma tu contraseña. Te
                     mandaremos un enlace al correo nuevo; el cambio se hace
                     cuando lo abras.
+                </p>
+
+                <!-- Whoever controls the previous address can undo the
+                     change for a week (the "not me" link): support is the
+                     way when it was lost or stolen -->
+                <p v-if="contactEmail" class="mt-1 text-small text-muted">
+                    Si lo cambias porque perdiste el anterior o alguien más lo
+                    usa, escríbenos a
+                    <a :href="`mailto:${contactEmail}`" class="link">{{ contactEmail }}</a>:
+                    durante una semana, el correo anterior puede deshacer el
+                    cambio.
                 </p>
 
                 <InputError class="mt-2" :message="form.errors.current_password" />
