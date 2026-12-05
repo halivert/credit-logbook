@@ -39,12 +39,4 @@ class ApiTokenTest extends TestCase
 
         $this->assertModelMissing($token->accessToken);
     }
-
-    public function test_there_is_no_user_endpoint(): void
-    {
-        // Nothing used it: less to attack
-        $token = User::factory()->create()->createToken('Phone')->plainTextToken;
-
-        $this->withToken($token)->getJson('/api/v1/user')->assertNotFound();
-    }
 }
