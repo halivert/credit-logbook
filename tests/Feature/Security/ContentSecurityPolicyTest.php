@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Vite as ViteInstance;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Testing\TestResponse;
@@ -74,19 +75,25 @@ class ContentSecurityPolicyTest extends TestCase
 
     public function test_the_vite_dev_server_is_allowed_only_locally(): void
     {
-        // Not public/hot: that one belongs to the running dev server
+        // Not public/hot, which belongs to Sail's dev server, and another
+        // address: passing can't depend on it. withoutVite's fake ignores
+        // useHotFile, so a real Vite.
         $hot = tempnam(sys_get_temp_dir(), 'hot');
-        File::put($hot, 'http://localhost:5173');
-        Vite::useHotFile($hot);
+        File::put($hot, 'http://vite.test:5173');
+        Vite::swap((new ViteInstance)->useHotFile($hot));
+
+        // With a hot file Inertia renders through the dev server (SSR), which
+        // isn't there
+        config(['inertia.ssr.enabled' => false]);
 
         try {
             $policy = $this->get(route('login'))->headers->get('Content-Security-Policy');
-            $this->assertStringNotContainsString('localhost:5173', $policy);
+            $this->assertStringNotContainsString('vite.test', $policy);
 
             $this->app['env'] = 'local';
             $policy = $this->get(route('login'))->headers->get('Content-Security-Policy');
-            $this->assertStringContainsString("script-src 'self' http://localhost:5173", $policy);
-            $this->assertStringContainsString('ws://localhost:5173', $policy);
+            $this->assertStringContainsString("script-src 'self' http://vite.test:5173", $policy);
+            $this->assertStringContainsString('ws://vite.test:5173', $policy);
         } finally {
             File::delete($hot);
         }
