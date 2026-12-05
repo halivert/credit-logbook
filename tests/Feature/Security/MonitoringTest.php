@@ -64,23 +64,6 @@ class MonitoringTest extends TestCase
     }
 
     #[Test]
-    public function the_api_shares_the_limit_per_ip(): void
-    {
-        config(['security.login.ip_max_failures' => 3]);
-        $user = User::factory()->create();
-
-        foreach (range(1, 3) as $i) {
-            $this->postJson('/api/v1/login', ['email' => "nadie{$i}@example.test", 'password' => 'x'])->assertUnprocessable();
-        }
-
-        $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => 'password'])
-            ->assertJsonValidationErrors('email');
-
-        $this->assertSame(0, $user->tokens()->count());
-        $this->assertSame(3, SecurityEvent::where('type', SecurityEvent::LOGIN_FAILED)->whereNull('user_id')->count());
-    }
-
-    #[Test]
     public function the_report_shows_each_day_and_the_ips_behind_them(): void
     {
         $this->travelTo(Carbon::parse('2026-11-27 12:00', 'America/Mexico_City'));

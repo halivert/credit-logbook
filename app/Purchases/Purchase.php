@@ -29,7 +29,13 @@ class Purchase extends Model
         'applied_on',
     ];
 
+    /** Policies load the account; it mustn't go to the pages with it */
+    protected $hidden = [
+        'user',
+    ];
+
     protected $casts = [
+        'concept' => 'encrypted',
         'date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
         'installment_count' => 'integer',

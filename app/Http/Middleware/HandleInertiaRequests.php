@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -34,13 +35,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 // Whitelist what reaches the browser: every shared prop is
                 // embedded in the HTML of every page.
-                'user' => $request->user()?->only([
-                    'id',
-                    'name',
-                    'username',
-                    'email',
-                    'email_verified_at',
-                ]),
+                'user' => $request->user()?->only(User::PUBLIC_ATTRIBUTES),
             ],
             'locale' => str(config('app.locale'))->replace('_', '-'),
             // Feature flags the pages need to show or hide links

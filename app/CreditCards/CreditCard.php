@@ -36,12 +36,21 @@ class CreditCard extends Model
         'due_date' => 'integer',
         'closing_date' => 'integer',
         'interest_rate' => 'decimal:2',
-        'limit' => 'encrypted'
+        'name' => 'encrypted',
+        'limit' => 'encrypted',
     ];
 
     protected $appends = [
         'next_due_date',
         'next_closing_date',
+    ];
+
+    /**
+     * Cards are sent to the pages whole: once loaded, the account would go
+     * with them (see User::PUBLIC_ATTRIBUTES for what may)
+     */
+    protected $hidden = [
+        'user',
     ];
 
     public function user(): BelongsTo

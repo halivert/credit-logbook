@@ -8,6 +8,12 @@ import TextInput from "@/Components/TextInput.vue"
 
 const props = defineProps<{
     charge: SavingCharge
+    /** Where to save it; a purchase's charge by default */
+    url?: string
+    /** In the history: when it was put back in full */
+    repaidAt?: string
+    /** Only shown, as in a tour: its state, nothing to change */
+    readonly?: boolean
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
@@ -15,6 +21,8 @@ const { toCurrency, toShortDate } = useFormat()
 const amount = computed(() => Number(props.charge.amount))
 const saved = computed(() => Number(props.charge.saved))
 const isRefund = computed(() => props.charge.kind === "refund")
+// Refunds can't be saved, read-only cards can't be marked
+const canMark = computed(() => !isRefund.value && !props.charge.read_only)
 const isSaved = computed(() => amount.value > 0 && saved.value >= amount.value)
 const isPartial = computed(() => saved.value > 0 && !isSaved.value)
 
@@ -25,7 +33,7 @@ const form = useForm({
 
 function save(value: number | string, checkbox?: HTMLInputElement) {
     form.amount = String(value)
-    form.put(route("savings.update", props.charge.purchase_id), {
+    form.put(props.url ?? route("savings.update", props.charge.purchase_id), {
         preserveScroll: true,
         onSuccess: () => (editing.value = false),
         // The browser already ticked it: when nothing was saved, the props
@@ -53,12 +61,12 @@ async function editPartial() {
     <li class="py-3 space-y-2">
         <div class="flex items-start gap-3">
             <input
-                v-if="!isRefund"
+                v-if="canMark"
                 :id="`saved-${charge.purchase_id}-${charge.closing_date}`"
                 type="checkbox"
                 class="checkbox mt-1"
                 :checked="isSaved"
-                :disabled="form.processing"
+                :disabled="form.processing || readonly"
                 @change="
                     save(
                         isSaved ? 0 : charge.amount,
@@ -68,37 +76,52 @@ async function editPartial() {
             />
             <span v-else class="w-4 shrink-0" />
 
-            <label
-                :for="`saved-${charge.purchase_id}-${charge.closing_date}`"
+            <component
+                :is="canMark ? 'label' : 'div'"
+                :for="canMark ? `saved-${charge.purchase_id}-${charge.closing_date}` : undefined"
                 class="min-w-0 flex-1"
             >
-                <span class="block truncate font-medium">{{ charge.concept }}</span>
+                <!-- Saved in full: crossed out, what's left to save stands out -->
+                <span
+                    class="block truncate font-medium"
+                    :class="{ 'text-muted line-through': isSaved }"
+                    >{{ charge.concept }}</span
+                >
                 <span class="block text-small text-muted">
                     {{ toShortDate(charge.date) }}
+                    <template v-if="charge.card_name">
+                        · {{ charge.card_name }}</template
+                    >
+                    <template v-if="repaidAt">
+                        · repuesto el {{ toShortDate(repaidAt) }}</template
+                    >
+                    <template v-if="charge.read_only"> · solo lectura</template>
                     <template v-if="isRefund"> · Devolución</template>
                     <template v-else-if="isPartial">
                         · guardado {{ toCurrency(saved) }}, faltan
                         {{ toCurrency(amount - saved) }}</template
                     >
                 </span>
-            </label>
+            </component>
 
             <p
                 class="font-semibold"
-                :class="{ 'text-success': isRefund, 'text-muted': isSaved }"
+                :class="{ 'text-success': isRefund, 'text-muted line-through': isSaved }"
             >
                 {{ isRefund ? "+" : ""
                 }}{{ toCurrency(Math.abs(amount)) }}
             </p>
 
             <button
-                v-if="!isRefund && !editing"
+                v-if="canMark && !editing && !readonly"
                 type="button"
                 class="link text-note shrink-0"
                 @click="editPartial"
             >
                 Parcial
             </button>
+
+            <slot name="actions" />
         </div>
 
         <form

@@ -3,10 +3,18 @@
 namespace App\Providers;
 
 use App\Auth\TimingSafeUserProvider;
-use App\CreditCards\{CreditCard, CreditCardPolicy};
-use App\Payments\{Payment, PaymentPolicy};
-use App\Purchases\{Purchase, PurchasePolicy};
+use App\CreditCards\CreditCard;
+use App\CreditCards\CreditCardPolicy;
+use App\Payments\Payment;
+use App\Payments\PaymentPolicy;
+use App\Purchases\Purchase;
+use App\Purchases\PurchasePolicy;
+use App\Savings\Pocket;
+use App\Savings\PocketPolicy;
+use App\Savings\Replenishment;
+use App\Savings\ReplenishmentPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Auth;
 
 class AuthServiceProvider extends ServiceProvider
@@ -20,6 +28,8 @@ class AuthServiceProvider extends ServiceProvider
         CreditCard::class => CreditCardPolicy::class,
         Purchase::class => PurchasePolicy::class,
         Payment::class => PaymentPolicy::class,
+        Replenishment::class => ReplenishmentPolicy::class,
+        Pocket::class => PocketPolicy::class,
     ];
 
     /**
@@ -32,5 +42,9 @@ class AuthServiceProvider extends ServiceProvider
             $app['hash'],
             $config['model'],
         ));
+
+        // A session closed by a new password goes to sign in again, instead
+        // of an empty 401: the person knows they had one.
+        AuthenticateSession::redirectUsing(fn () => route('login'));
     }
 }

@@ -120,7 +120,10 @@ class SavingsTest extends TestCase
         $this->save($this->super, '850.50');
         $this->save($this->super, '0')->assertSessionHasNoErrors();
 
-        $this->assertSame(0, Saving::query()->count());
+        $this->get(route('savings.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('saved', 0)
+                ->where('cards.0.charges.0.saved', 0));
     }
 
     #[Test]

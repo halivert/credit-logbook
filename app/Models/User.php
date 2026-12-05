@@ -5,9 +5,11 @@ namespace App\Models;
 use App\CreditCards\CreditCard;
 use App\Enums\Subscription;
 use App\Notifications\ResetPassword;
+use App\Savings\Pocket;
+use App\Savings\Replenishment;
 use App\Security\SecurityEvent;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -19,11 +21,24 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements PasskeyUser
 {
-    use HasApiTokens, HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * What reaches the browser about the signed in user (shared by
+     * HandleInertiaRequests on every page): a whitelist.
+     *
+     * @var list<string>
+     */
+    public const PUBLIC_ATTRIBUTES = [
+        'id',
+        'name',
+        'username',
+        'email',
+        'email_verified_at',
+    ];
 
     /**
      * The attributes that are mass assignable.
@@ -56,6 +71,9 @@ class User extends Authenticatable implements PasskeyUser
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'recovered_at' => 'datetime',
+        'recovered_alert_at' => 'datetime',
+        'delete_at' => 'datetime',
         'password' => 'hashed',
         'subscription' => Subscription::class,
     ];
@@ -141,5 +159,15 @@ class User extends Authenticatable implements PasskeyUser
             ->orderBy('id')
             ->limit($limit)
             ->pluck('id');
+    }
+
+    public function pockets(): HasMany
+    {
+        return $this->hasMany(Pocket::class);
+    }
+
+    public function replenishments(): HasMany
+    {
+        return $this->hasMany(Replenishment::class);
     }
 }

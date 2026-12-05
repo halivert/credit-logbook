@@ -22,6 +22,7 @@ class ProfileTest extends TestCase
             ->patch(route('profile.update'), [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'current_password' => 'password',
             ]);
 
         $response
@@ -31,8 +32,9 @@ class ProfileTest extends TestCase
         $user->refresh();
 
         $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        // The email waits for its confirmation (see EmailChangeTest)
+        $this->assertSame('test@example.com', $user->pending_email);
+        $this->assertNotNull($user->email_verified_at);
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
@@ -53,7 +55,7 @@ class ProfileTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-    public function test_user_can_delete_their_account(): void
+    public function test_user_can_ask_to_delete_their_account(): void
     {
         $user = User::factory()->create();
 
@@ -65,10 +67,10 @@ class ProfileTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
+            ->assertRedirect(route('profile.edit'));
 
-        $this->assertGuest();
-        $this->assertNull($user->fresh());
+        // It happens a week later (see AccountDeletionTest)
+        $this->assertNotNull($user->fresh()->delete_at);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
@@ -86,7 +88,7 @@ class ProfileTest extends TestCase
             ->assertSessionHasErrors('password')
             ->assertRedirect(route('profile.edit'));
 
-        $this->assertNotNull($user->fresh());
+        $this->assertNull($user->fresh()->delete_at);
     }
 
     public function test_deleting_the_account_deletes_its_financial_data(): void
@@ -100,10 +102,11 @@ class ProfileTest extends TestCase
 
         $this->actingAs($user)
             ->delete(route('profile.destroy'), ['password' => 'password'])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
+            ->assertSessionHasNoErrors();
 
-        $this->assertGuest();
+        $this->travel(7)->days();
+        $this->artisan('accounts:delete')->assertSuccessful();
+
         $this->assertModelMissing($user);
         $this->assertDatabaseCount('credit_cards', 0);
         $this->assertDatabaseCount('purchases', 0);

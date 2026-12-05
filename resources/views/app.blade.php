@@ -7,8 +7,11 @@
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
+        {{-- For scripts that add tags at runtime (Inertia, Vite) --}}
+        <meta property="csp-nonce" nonce="{{ Vite::cspNonce() }}">
+
         <!-- Scripts -->
-        @routes
+        @routes(nonce: Vite::cspNonce())
         @vite(['resources/js/app.ts', "resources/js/Pages/{$page['component']}.vue"])
         @inertiaHead
     </head>

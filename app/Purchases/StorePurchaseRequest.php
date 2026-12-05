@@ -84,12 +84,11 @@ class StorePurchaseRequest extends FormRequest
             $validated['amount'] = -abs($validated['amount']);
         }
 
-        if ($validated['is_installment_purchase'] && blank($validated['installment_amount'] ?? null)) {
-            $validated['installment_amount'] = Money::fromCents(
-                InstallmentPlan::evenInstallmentCents(
-                    Money::toCents($validated['amount']),
-                    (int) $validated['installment_count'],
-                )
+        if ($validated['is_installment_purchase']) {
+            $validated['installment_amount'] = InstallmentPlan::installmentOrEven(
+                $validated['installment_amount'] ?? null,
+                $validated['amount'],
+                (int) $validated['installment_count'],
             );
         }
 

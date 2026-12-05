@@ -25,6 +25,12 @@ class SecurityEvent extends Model
     public const LOCKOUT = 'lockout';
     public const PASSWORD_CHANGED = 'password_changed';
     public const PASSWORD_RESET = 'password_reset';
+    public const EMAIL_CHANGE_REQUESTED = 'email_change_requested';
+    public const EMAIL_CHANGED = 'email_changed';
+    /** Taken back with the "not me" link of an alert (AccountRecovery) */
+    public const ACCOUNT_RECOVERED = 'account_recovered';
+    public const ACCOUNT_DELETION_REQUESTED = 'account_deletion_requested';
+    public const ACCOUNT_DELETION_CANCELLED = 'account_deletion_cancelled';
     public const TWO_FACTOR_ENABLED = 'two_factor_enabled';
     public const TWO_FACTOR_DISABLED = 'two_factor_disabled';
     public const RECOVERY_CODES_GENERATED = 'recovery_codes_generated';
@@ -35,6 +41,23 @@ class SecurityEvent extends Model
 
     /** Events worth a second look */
     public const SUSPICIOUS = [self::LOGIN_FAILED, self::TWO_FACTOR_FAILED, self::LOCKOUT, self::IP_BLOCKED];
+
+    /**
+     * Changes to how the account signs in: its owner gets an email with a
+     * way to take it back (App\Notifications\SecurityAlert)
+     */
+    public const ALERTED = [
+        self::PASSWORD_CHANGED,
+        self::PASSWORD_RESET,
+        self::PASSKEY_ADDED,
+        self::PASSKEY_REMOVED,
+        self::TWO_FACTOR_ENABLED,
+        self::TWO_FACTOR_DISABLED,
+        self::RECOVERY_CODES_GENERATED,
+        self::EMAIL_CHANGE_REQUESTED,
+        self::EMAIL_CHANGED,
+        self::ACCOUNT_RECOVERED,
+    ];
 
     public const KEEP_DAYS = 90;
 

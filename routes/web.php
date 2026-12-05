@@ -1,14 +1,20 @@
 <?php
 
+use App\AccountDeletions\AccountDeletionController;
 use App\CreditCards\CreditCardController;
-use App\Purchases\PurchaseController;
-use App\Reconciliations\ReconciliationController;
+use App\EmailChanges\EmailChangeController;
+use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
-use App\Http\Controllers\PricingController;
 use App\Invitations\InvitationController;
 use App\Payments\PaymentController;
+use App\Purchases\PurchaseController;
+use App\Reconciliations\ReconciliationController;
+use App\Savings\DispersionController;
+use App\Savings\PocketController;
+use App\Savings\ReplenishmentController;
 use App\Savings\SavingsController;
+use App\Security\AccountRecoveryController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -62,6 +68,31 @@ Route::get('/.well-known/security.txt', function () {
     return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
 })->name('security.txt');
 
+// Links from the emails: confirming a new address, "not me" in the security
+// alerts, cancelling a deletion. Opened anywhere, signed in or not. They ask
+// first and act on POST (mail scanners open links).
+Route::middleware(['signed', 'throttle:6,1'])->group(function () {
+    Route::get('/correo/confirmar/{user}', [EmailChangeController::class, 'show'])
+        ->name('email-change.confirm');
+
+    Route::post('/correo/confirmar/{user}', [EmailChangeController::class, 'confirm'])
+        ->name('email-change.confirm.store');
+
+    // "Not me" in the security alerts
+    Route::get('/cuenta/no-fui-yo/{user}', [AccountRecoveryController::class, 'show'])
+        ->name('account-recovery.show');
+
+    Route::post('/cuenta/no-fui-yo/{user}', [AccountRecoveryController::class, 'store'])
+        ->name('account-recovery.store');
+
+    // From the email of a requested deletion; asks first too
+    Route::get('/cuenta/no-borrar/{user}', [AccountDeletionController::class, 'show'])
+        ->name('account-deletion.cancel');
+
+    Route::post('/cuenta/no-borrar/{user}', [AccountDeletionController::class, 'cancel'])
+        ->name('account-deletion.cancel.store');
+});
+
 // Plans and prices, behind PRICING_PAGE until charging is ready
 Route::get('/precios', PricingController::class)->name('pricing');
 
@@ -72,7 +103,8 @@ Route::resourceVerbs([
     'edit' => 'editar',
 ]);
 
-Route::middleware('auth')->group(function () {
+// auth.session: changing or resetting the password closes the other sessions
+Route::middleware(['auth', 'auth.session'])->group(function () {
     /**
      * Profile
      */
@@ -84,6 +116,12 @@ Route::middleware('auth')->group(function () {
 
     Route::delete('/perfil', [ProfileController::class, 'destroy'])
         ->name('profile.destroy');
+
+    Route::delete('/perfil/correo', [EmailChangeController::class, 'cancel'])
+        ->name('email-change.cancel');
+
+    Route::delete('/perfil/borrado', [AccountDeletionController::class, 'destroy'])
+        ->name('account-deletion.destroy');
 
     Route::get('/perfil/seguridad', [SecurityController::class, 'edit'])
         ->middleware('password.confirm')
@@ -145,4 +183,31 @@ Route::middleware('auth')->group(function () {
 
     Route::put('/guardado/{purchase}', [SavingsController::class, 'update'])
         ->name('savings.update');
+
+    /**
+     * Owed to the savings pockets without a card charge
+     */
+    Route::post('/guardado/por-reponer', [ReplenishmentController::class, 'store'])
+        ->name('replenishments.store');
+
+    Route::put('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'update'])
+        ->name('replenishments.update');
+
+    Route::delete('/guardado/por-reponer/{replenishment}', [ReplenishmentController::class, 'destroy'])
+        ->name('replenishments.destroy');
+
+    /**
+     * Savings pockets: how much each has, and how a payment is split
+     */
+    Route::get('/dispersion', [DispersionController::class, 'index'])
+        ->name('dispersion.index');
+
+    Route::post('/dispersion/apartados', [PocketController::class, 'store'])
+        ->name('pockets.store');
+
+    Route::put('/dispersion/apartados/{pocket}', [PocketController::class, 'update'])
+        ->name('pockets.update');
+
+    Route::delete('/dispersion/apartados/{pocket}', [PocketController::class, 'destroy'])
+        ->name('pockets.destroy');
 });

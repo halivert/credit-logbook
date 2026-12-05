@@ -10,6 +10,10 @@
     font-style: normal;
     font-weight: 400;
     font-display: swap;
+    /* VT323 runs small (x-height 0.4); draw it 1.5 times bigger instead of
+       bumping every size. font-size-adjust did this, but Chrome scales each
+       size differently with it */
+    size-adjust: 150%;
     src: url("./fonts/vt323-latin-400-normal.woff2") format("woff2");
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -19,6 +23,10 @@
     font-style: normal;
     font-weight: 400;
     font-display: swap;
+    /* VT323 runs small (x-height 0.4); draw it 1.5 times bigger instead of
+       bumping every size. font-size-adjust did this, but Chrome scales each
+       size differently with it */
+    size-adjust: 150%;
     src: url("./fonts/vt323-latin-ext-400-normal.woff2") format("woff2");
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
@@ -42,7 +50,7 @@
     --font-body: VT323, ui-monospace, monospace;
     --font-mono: VT323, ui-monospace, monospace;
 
-    /* Sizes before font-size-adjust (see body), which scales VT323 up */
+    /* Sizes before size-adjust (see @font-face), which scales VT323 up */
     --text-note: 1rem;
     --leading-note: 1.5rem;
     --text-small: 1.125rem;
@@ -59,6 +67,8 @@
     --leading-hero: 1;
 
     --px-border: url('data:image/svg+xml;utf8,<svg version="1.1" width="5" height="5" xmlns="http://www.w3.org/2000/svg"><path d="M2 1 h1 v1 h-1 z M1 2 h1 v1 h-1 z M3 2 h1 v1 h-1 z M2 3 h1 v1 h-1 z" fill="rgb(33,37,41)" /></svg>');
+    /* Pixel art check for a ticked .checkbox, in the color of the surface */
+    --check-mark: url('data:image/svg+xml;utf8,<svg version="1.1" width="6" height="6" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><path d="M5 1h1v1h-1z M0 2h1v1h-1z M4 2h1v1h-1z M1 3h1v1h-1z M3 3h1v1h-1z M2 4h1v1h-1z" fill="rgb(255,255,255)" /></svg>');
 }
 @media (prefers-color-scheme: dark) {
     :root {
@@ -77,6 +87,8 @@
         --error: 231 110 85;
 
         --px-border: url('data:image/svg+xml;utf8,<svg version="1.1" width="5" height="5" xmlns="http://www.w3.org/2000/svg"><path d="M2 1 h1 v1 h-1 z M1 2 h1 v1 h-1 z M3 2 h1 v1 h-1 z M2 3 h1 v1 h-1 z" fill="rgb(255,255,255)" /></svg>');
+        /* Pixel art check for a ticked .checkbox, in the color of the surface */
+        --check-mark: url('data:image/svg+xml;utf8,<svg version="1.1" width="6" height="6" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><path d="M5 1h1v1h-1z M0 2h1v1h-1z M4 2h1v1h-1z M1 3h1v1h-1z M3 3h1v1h-1z M2 4h1v1h-1z" fill="rgb(33,37,41)" /></svg>');
     }
 }
 
@@ -101,8 +113,9 @@
 
     body {
         @apply bg-page text-ink font-sans text-body;
-        /* VT323 runs small; size it by x-height instead of bumping every size */
-        font-size-adjust: 0.6;
+        /* A long word or string without spaces wraps instead of spilling
+           out of its box */
+        overflow-wrap: break-word;
     }
 
     h1,
@@ -140,7 +153,7 @@
 
     /*
      * Text that wraps over several lines. VT323 is drawn bigger than its
-     * font size (font-size-adjust), so the type scale's line heights only
+     * font size (size-adjust), so the type scale's line heights only
      * fit single lines. The class is doubled so it wins over the text-*
      * utilities, which come later and set their own line height.
      */
@@ -249,9 +262,14 @@
         background-color: rgb(var(--surface));
     }
 
+    /* Ticked: filled green with a check, seen by its shape and not only
+       its color */
     .checkbox:checked {
-        box-shadow: inset 0 0 0 3px rgb(var(--surface));
-        background-color: rgb(var(--primary));
+        border-color: rgb(var(--success));
+        background-color: rgb(var(--success));
+        background-image: var(--check-mark);
+        background-size: 100% 100%;
+        background-repeat: no-repeat;
     }
 
     /* NES.css draws the radio arrow in currentColor */

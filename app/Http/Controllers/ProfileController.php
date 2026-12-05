@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\AccountDeletions\AccountDeletion;
+use App\EmailChanges\EmailChange;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -20,6 +23,9 @@ class ProfileController extends Controller
     {
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'pendingEmail' => $request->user()->pending_email,
+            'contactEmail' => config('privacy.email'),
+            'deleteAt' => $request->user()->delete_at?->toIso8601String(),
             'status' => session('status'),
         ]);
     }
@@ -29,19 +35,31 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        // Each request emails any address: with the password, someone could
+        // use up the daily sending quota and the security alerts with it
+        $key = "email-change:{$user->id}";
+
+        if ($request->changesEmail() && RateLimiter::tooManyAttempts($key, EmailChange::PER_HOUR)) {
+            throw ValidationException::withMessages([
+                'email' => 'Ya pediste varios cambios de correo. Inténtalo en una hora.',
+            ]);
         }
 
-        $request->user()->save();
+        $user->fill($request->safe()->only(['name']))->save();
+
+        // Not saved yet: it waits until the new address is confirmed
+        if ($request->changesEmail()) {
+            RateLimiter::hit($key, 3600);
+            EmailChange::request($user, $request->validated('email'));
+        }
 
         return Redirect::route('profile.edit');
     }
 
     /**
-     * Delete the user's account.
+     * Ask to delete the account: it happens a week later (AccountDeletion).
      */
     public function destroy(Request $request): RedirectResponse
     {
@@ -49,15 +67,8 @@ class ProfileController extends Controller
             'password' => ['required', 'current_password'],
         ]);
 
-        $user = $request->user();
+        AccountDeletion::request($request->user());
 
-        Auth::logout();
-
-        $user->delete();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return Redirect::to('/');
+        return Redirect::route('profile.edit');
     }
 }

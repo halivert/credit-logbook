@@ -18,11 +18,14 @@ class Saving extends Model
     protected $fillable = [
         'closing_date',
         'amount',
+        'replenished_at',
     ];
 
     protected $casts = [
         'closing_date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
+        // Saved after its closing was paid: put back in the pockets
+        'replenished_at' => 'immutable_datetime',
     ];
 
     public function purchase(): BelongsTo

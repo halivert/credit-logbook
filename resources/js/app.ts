@@ -1,4 +1,3 @@
-import './bootstrap';
 import '../css/app.css';
 
 import { createApp, h, DefineComponent } from 'vue';
@@ -20,4 +19,6 @@ createInertiaApp({
     progress: {
         color: '#4B5563',
     },
+    // The progress bar's <style>: CSP only allows it with the page's nonce
+    nonce: document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce,
 });

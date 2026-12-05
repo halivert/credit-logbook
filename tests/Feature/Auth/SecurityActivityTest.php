@@ -198,6 +198,8 @@ class SecurityActivityTest extends TestCase
         $this->logIn($user);
 
         $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password']);
+        $this->travel(7)->days();
+        $this->artisan('accounts:delete');
 
         $this->assertDatabaseCount('security_events', 0);
     }
