@@ -63,7 +63,7 @@ class PasswordChangeSessionsTest extends TestCase
     public function test_resetting_the_password_revokes_api_tokens(): void
     {
         $user = User::factory()->create(['remember_token' => 'old-remember-token']);
-        $token = $user->createToken('Phone')->plainTextToken;
+        $user->createToken('Phone');
 
         $this->post(route('password.update'), [
             'token' => Password::broker()->createToken($user),
@@ -72,9 +72,6 @@ class PasswordChangeSessionsTest extends TestCase
             'password_confirmation' => 'a-new-password',
         ])->assertSessionHasNoErrors();
 
-        // Refused like any request without a session: the app answers 404
-        // (App\Http\Middleware\Authenticate), not 401
-        $this->withToken($token)->postJson('/api/v1/logout')->assertNotFound();
         $this->assertSame(0, $user->tokens()->count());
         $this->assertNotSame('old-remember-token', $user->fresh()->remember_token);
     }

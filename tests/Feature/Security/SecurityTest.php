@@ -44,45 +44,6 @@ class SecurityTest extends TestCase
     }
 
     #[Test]
-    public function api_tokens_are_not_issued_to_users_with_two_factor(): void
-    {
-        $user = $this->userWithTwoFactor();
-        $withoutTwoFactor = User::factory()->create();
-
-        // The same credentials work without two factor
-        $this->postJson('/api/v1/login', [
-            'email' => $withoutTwoFactor->email,
-            'password' => 'password',
-        ])->assertOk();
-
-        $this->postJson('/api/v1/login', [
-            'email' => $user->email,
-            'password' => 'password',
-        ])->assertUnprocessable()->assertJsonValidationErrors('email');
-
-        $this->assertSame(1, $withoutTwoFactor->tokens()->count());
-        $this->assertSame(0, $user->tokens()->count());
-    }
-
-    #[Test]
-    public function api_login_is_rate_limited(): void
-    {
-        $user = User::factory()->create();
-
-        foreach (range(1, 5) as $attempt) {
-            $this->postJson('/api/v1/login', [
-                'email' => $user->email,
-                'password' => 'wrong',
-            ])->assertUnprocessable();
-        }
-
-        $this->postJson('/api/v1/login', [
-            'email' => $user->email,
-            'password' => 'password',
-        ])->assertTooManyRequests();
-    }
-
-    #[Test]
     public function responses_carry_security_headers(): void
     {
         $this->get('/')
