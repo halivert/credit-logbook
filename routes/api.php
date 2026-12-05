@@ -1,7 +1,6 @@
 <?php
 
 use App\API\LoginController;
-use App\API\UserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,8 +13,6 @@ use Illuminate\Support\Facades\Route;
 | be assigned to the "api" middleware group. Make something great!
 |
 */
-
-Route::middleware('auth:sanctum')->get('/v1/user', [UserController::class, 'show']);
 
 Route::post('/v1/login', [LoginController::class, 'store'])
     ->middleware('throttle:login');

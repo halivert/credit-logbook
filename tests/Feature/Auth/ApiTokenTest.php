@@ -2,30 +2,13 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Enums\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class ApiTokenTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_the_user_endpoint_only_returns_the_whitelist(): void
-    {
-        $user = User::factory()->create(['subscription' => Subscription::Founder]);
-        $token = $user->createToken('Phone')->plainTextToken;
-
-        $this->withToken($token)
-            ->getJson('/api/v1/user')
-            ->assertOk()
-            ->assertExactJsonStructure(['id', 'name', 'username', 'email', 'email_verified_at'])
-            ->assertJsonPath('id', $user->id)
-            ->assertJsonPath('email', $user->email)
-            ->assertJsonMissingPath('subscription')
-            ->assertJsonMissingPath('two_factor_confirmed_at');
-    }
 
     public function test_logging_out_deletes_only_the_token_used(): void
     {
@@ -40,9 +23,6 @@ class ApiTokenTest extends TestCase
         $this->assertModelMissing($phone->accessToken);
         $this->assertModelExists($laptop->accessToken);
 
-        Auth::forgetGuards();
-
-        $this->withToken($laptop->plainTextToken)->getJson('/api/v1/user')->assertOk();
     }
 
     public function test_logging_out_works_without_the_id_prefix(): void
@@ -58,5 +38,13 @@ class ApiTokenTest extends TestCase
             ->assertNoContent();
 
         $this->assertModelMissing($token->accessToken);
+    }
+
+    public function test_there_is_no_user_endpoint(): void
+    {
+        // Nothing used it: less to attack
+        $token = User::factory()->create()->createToken('Phone')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/v1/user')->assertNotFound();
     }
 }

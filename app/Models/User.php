@@ -30,8 +30,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use HasApiTokens, HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
-     * What reaches the browser and API clients about the signed in user
-     * (HandleInertiaRequests, /api/v1/user): a whitelist.
+     * What reaches the browser about the signed in user (shared by
+     * HandleInertiaRequests on every page): a whitelist.
      *
      * @var list<string>
      */
