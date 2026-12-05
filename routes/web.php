@@ -71,7 +71,8 @@ Route::resourceVerbs([
     'edit' => 'editar',
 ]);
 
-Route::middleware('auth')->group(function () {
+// auth.session: changing or resetting the password closes the other sessions
+Route::middleware(['auth', 'auth.session'])->group(function () {
     /**
      * Profile
      */
