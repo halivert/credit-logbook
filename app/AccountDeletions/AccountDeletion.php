@@ -3,6 +3,7 @@
 namespace App\AccountDeletions;
 
 use App\Security\AccountActivity;
+use App\Security\AccountRecovery;
 use App\Models\User;
 use App\Notifications\AccountDeletionRequested;
 use App\Security\SecurityEvent;
@@ -24,7 +25,11 @@ final class AccountDeletion
 
         // To the address, not the user: the queue may send it after a change
         Notification::route('mail', $user->email)
-            ->notify(new AccountDeletionRequested($user->delete_at, self::cancelUrl($user)));
+            ->notify(new AccountDeletionRequested(
+                $user->delete_at,
+                self::cancelUrl($user),
+                AccountRecovery::url($user, $user->email, now()),
+            ));
 
         event(new AccountActivity($user, SecurityEvent::ACCOUNT_DELETION_REQUESTED));
     }

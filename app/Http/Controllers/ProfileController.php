@@ -8,7 +8,9 @@ use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,10 +36,22 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
+
+        // Each request emails any address: with the password, someone could
+        // use up the daily sending quota and the security alerts with it
+        $key = "email-change:{$user->id}";
+
+        if ($request->changesEmail() && RateLimiter::tooManyAttempts($key, EmailChange::PER_HOUR)) {
+            throw ValidationException::withMessages([
+                'email' => 'Ya pediste varios cambios de correo. Inténtalo en una hora.',
+            ]);
+        }
+
         $user->fill($request->safe()->only(['name']))->save();
 
         // Not saved yet: it waits until the new address is confirmed
         if ($request->changesEmail()) {
+            RateLimiter::hit($key, 3600);
             EmailChange::request($user, $request->validated('email'));
         }
 

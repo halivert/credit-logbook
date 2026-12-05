@@ -148,18 +148,26 @@ class EmailChangeTest extends TestCase
         $user = User::factory()->create(['email' => 'ana@example.com']);
         $this->requestChange($user);
 
-        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->post(EmailChange::confirmUrl($user->fresh()));
 
         $this->assertNotEmpty($this->notMeUrl('ana@example.com', SecurityEvent::EMAIL_CHANGED));
     }
 
-    public function test_opening_the_link_changes_the_email(): void
+    public function test_opening_the_link_asks_and_then_changes_the_email(): void
     {
         $user = User::factory()->create(['email' => 'ana@example.com']);
         $this->requestChange($user);
+        $link = EmailChange::confirmUrl($user->fresh());
 
-        $this->get(EmailChange::confirmUrl($user->fresh()))
-            ->assertRedirect(route('profile.edit'));
+        // A mail scanner opening it changes nothing
+        $this->get($link)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/ConfirmNewEmail')
+                ->where('email', 'hola@gmail.com'));
+        $this->assertSame('ana@example.com', $user->fresh()->email);
+
+        $this->post($link)->assertRedirect(route('profile.edit'));
 
         $user->refresh();
         $this->assertSame('hola@gmail.com', $user->email);
@@ -192,7 +200,7 @@ class EmailChangeTest extends TestCase
         $this->requestChange($user);
         User::factory()->create(['email' => 'hola@gmail.com']);
 
-        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->post(EmailChange::confirmUrl($user->fresh()));
 
         $this->assertSame('ana@example.com', $user->fresh()->email);
     }
@@ -258,7 +266,7 @@ class EmailChangeTest extends TestCase
         $user = User::factory()->create(['email' => 'ana@example.com']);
         $this->requestChange($user);
         $notMe = $this->notMeUrl('ana@example.com');
-        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->post(EmailChange::confirmUrl($user->fresh()));
         $this->assertSame('hola@gmail.com', $user->fresh()->email);
 
         $this->flushSession();
@@ -276,14 +284,14 @@ class EmailChangeTest extends TestCase
         // A → B, confirmed
         $this->requestChange($user, 'b@example.com');
         $linkToA = $this->notMeUrl('a@example.com');
-        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->post(EmailChange::confirmUrl($user->fresh()));
 
         // B → C, confirmed: this notice reached B, whoever made the changes
         $this->travel(1)->minutes();
         Notification::fake();
         $this->requestChange($user->fresh(), 'c@example.com');
         $linkToB = $this->notMeUrl('b@example.com');
-        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->post(EmailChange::confirmUrl($user->fresh()));
         $this->assertSame('c@example.com', $user->fresh()->email);
 
         // A's link still works, and goes back to A
@@ -315,7 +323,7 @@ class EmailChangeTest extends TestCase
         Notification::fake();
         $user->forceFill(['password' => 'password'])->save();
         $this->requestChange($user->fresh(), 'd@example.com');
-        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->post(EmailChange::confirmUrl($user->fresh()));
 
         $this->flushSession();
         Auth::forgetGuards();
@@ -330,12 +338,40 @@ class EmailChangeTest extends TestCase
         $this->requestChange($ana, 'compartido@example.com');
         $this->requestChange($beto, 'compartido@example.com');
 
-        $this->get(EmailChange::confirmUrl($beto->fresh()));
-        $this->get(EmailChange::confirmUrl($ana->fresh()));
+        $this->post(EmailChange::confirmUrl($beto->fresh()));
+        $this->post(EmailChange::confirmUrl($ana->fresh()));
 
         $this->assertSame('compartido@example.com', $beto->fresh()->email);
         $this->assertSame('ana@example.com', $ana->fresh()->email);
         $this->assertNull($ana->fresh()->pending_email);
+    }
+
+    public function test_three_email_changes_an_hour_at_most(): void
+    {
+        $user = User::factory()->create(['email' => 'ana@example.com']);
+
+        foreach (['uno', 'dos', 'tres'] as $name) {
+            $this->requestChange($user->fresh(), "{$name}@example.com");
+        }
+
+        $this->actingAs($user)
+            ->from(route('profile.edit'))
+            ->patch(route('profile.update'), [
+                'name' => $user->name,
+                'email' => 'cuatro@example.com',
+                'current_password' => 'password',
+            ])
+            ->assertSessionHasErrors('email');
+        $this->assertSame('tres@example.com', $user->fresh()->pending_email);
+        Notification::assertSentOnDemandTimes(ConfirmNewEmail::class, 3);
+
+        // The name isn't limited
+        $this->actingAs($user)
+            ->patch(route('profile.update'), ['name' => 'Ana María', 'email' => 'ana@example.com'])
+            ->assertSessionHasNoErrors();
+
+        $this->travel(61)->minutes();
+        $this->requestChange($user->fresh(), 'cuatro@example.com');
     }
 
     public function test_not_me_needs_the_signed_link(): void
