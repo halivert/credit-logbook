@@ -68,11 +68,14 @@ Route::get('/.well-known/security.txt', function () {
 })->name('security.txt');
 
 // Links from the emails: confirming a new address, "not me" in the security
-// alerts, cancelling a deletion. Opened anywhere, signed in or not. The last
-// two ask first and act on POST (mail scanners open links).
+// alerts, cancelling a deletion. Opened anywhere, signed in or not. They ask
+// first and act on POST (mail scanners open links).
 Route::middleware(['signed', 'throttle:6,1'])->group(function () {
-    Route::get('/correo/confirmar/{user}', [EmailChangeController::class, 'confirm'])
+    Route::get('/correo/confirmar/{user}', [EmailChangeController::class, 'show'])
         ->name('email-change.confirm');
+
+    Route::post('/correo/confirmar/{user}', [EmailChangeController::class, 'confirm'])
+        ->name('email-change.confirm.store');
 
     // "Not me" in the security alerts
     Route::get('/cuenta/no-fui-yo/{user}', [AccountRecoveryController::class, 'show'])

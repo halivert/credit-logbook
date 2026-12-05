@@ -24,6 +24,9 @@ final class EmailChange
 {
     public const CONFIRM_HOURS = 24;
 
+    /** Change requests per account and hour */
+    public const PER_HOUR = 3;
+
     public static function request(User $user, string $newEmail): void
     {
         $user->forceFill(['pending_email' => Str::lower($newEmail)])->save();
@@ -49,14 +52,19 @@ final class EmailChange
         );
     }
 
+    /** A link for another pending email (changed or cancelled since) isn't */
+    public static function isPending(User $user, string $hash): bool
+    {
+        return $user->pending_email && hash_equals(self::hash($user->pending_email), $hash);
+    }
+
     /**
-     * A link for another pending email (changed or cancelled since) does
-     * nothing. False when there's nothing to confirm or the address got
-     * an account in the meantime.
+     * False when there's nothing to confirm or the address got an account
+     * in the meantime.
      */
     public static function confirm(User $user, string $hash): bool
     {
-        if (! $user->pending_email || ! hash_equals(self::hash($user->pending_email), $hash)) {
+        if (! self::isPending($user, $hash)) {
             return false;
         }
 
