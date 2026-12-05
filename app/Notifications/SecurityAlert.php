@@ -18,6 +18,9 @@ class SecurityAlert extends Notification implements ShouldQueue
     use Queueable;
 
     /** What happened, by SecurityEvent type */
+    /** Alerts per account and day */
+    public const PER_DAY = 5;
+
     public const DESCRIPTIONS = [
         'password_changed' => 'Se cambió la contraseña de tu cuenta.',
         'password_reset' => 'Se restableció la contraseña de tu cuenta con un enlace por correo.',
@@ -37,6 +40,8 @@ class SecurityAlert extends Notification implements ShouldQueue
         public Carbon $at,
         public ?string $device,
         public string $recoveryUrl,
+        /** The last one for a day: what happens next is only in the activity */
+        public bool $last = false,
     ) {}
 
     public function via(object $notifiable): array
@@ -53,6 +58,7 @@ class SecurityAlert extends Notification implements ShouldQueue
             ->subject(config('app.name').': aviso de seguridad')
             ->line($what)
             ->line($this->device ? "Cuándo: {$when}, desde {$this->device}." : "Cuándo: {$when}.")
+            ->lineIf($this->last, 'Hubo muchos cambios en tu cuenta: no te mandaremos más avisos en un día. Lo que pase lo ves en Seguridad.')
             ->line('Si fuiste tú, no tienes que hacer nada.')
             ->line('Si no fuiste tú, recupera tu cuenta: vuelve a este correo, se cierran todas las sesiones, se quitan las passkeys y la verificación en dos pasos, y eliges una contraseña nueva. El enlace sirve '.AccountRecovery::DAYS.' días.')
             ->action('No fui yo', $this->recoveryUrl);

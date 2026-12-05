@@ -10,6 +10,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Events\PasswordUpdatedViaController;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
@@ -122,15 +123,28 @@ class RecordSecurityEvents
     /**
      * To the address, not to the user: the queue sends it later, when the
      * account's email may already be another.
+     *
+     * A few a day per account: with the password, someone could otherwise
+     * spend the daily sending quota on them. Any one of them is enough to
+     * take the account back, and the activity page keeps the rest.
      */
     private function alert(User $user, SecurityEvent $event, string $email): void
     {
+        $key = "security-alerts:{$user->getKey()}";
+
+        if (RateLimiter::tooManyAttempts($key, SecurityAlert::PER_DAY)) {
+            return;
+        }
+
+        $sent = RateLimiter::hit($key, 86400);
+
         Notification::route('mail', $email)->notify(new SecurityAlert(
             type: $event->type,
             detail: $event->detail,
             at: $event->created_at,
             device: Device::describe($event->user_agent),
             recoveryUrl: AccountRecovery::url($user, $email, $event->created_at),
+            last: $sent === SecurityAlert::PER_DAY,
         ));
     }
 }
