@@ -11,6 +11,7 @@ use App\Security\SecurityEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -45,8 +46,11 @@ class AccountDeletionTest extends TestCase
         Notification::assertSentOnDemand(
             AccountDeletionRequested::class,
             function (AccountDeletionRequested $notification, array $channels, AnonymousNotifiable $notifiable) {
+                $mail = $notification->toMail($notifiable);
+
                 return $notifiable->routes['mail'] === 'ana@example.com'
-                    && $notification->toMail($notifiable)->actionUrl === $notification->cancelUrl;
+                    && $mail->actionUrl === $notification->recoveryUrl
+                    && str_contains(implode(' ', $mail->outroLines), $notification->cancelUrl);
             },
         );
 
@@ -98,6 +102,26 @@ class AccountDeletionTest extends TestCase
         $this->post($link.'x')->assertForbidden();
     }
 
+    public function test_not_me_in_the_email_cancels_it_and_takes_the_account_back(): void
+    {
+        $user = User::factory()->create(['email' => 'ana@example.com']);
+        $this->askToDelete($user);
+
+        $recovery = null;
+        Notification::assertSentOnDemand(AccountDeletionRequested::class, function ($notification) use (&$recovery) {
+            $recovery = $notification->recoveryUrl;
+
+            return true;
+        });
+
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->post($recovery)->assertRedirectContains('/nuevo-password/');
+
+        $this->assertNull($user->fresh()->delete_at);
+        $this->assertFalse(Hash::check('password', $user->fresh()->password));
+    }
+
     public function test_not_me_after_an_email_change_cancels_the_deletion_too(): void
     {
         $user = User::factory()->create(['email' => 'ana@example.com']);
@@ -107,7 +131,7 @@ class AccountDeletionTest extends TestCase
             'email' => 'otro@example.com',
             'current_password' => 'password',
         ]);
-        $this->get(EmailChange::confirmUrl($user->fresh()));
+        $this->post(EmailChange::confirmUrl($user->fresh()));
 
         // The deletion notice now goes to the new address, not the owner's
         $this->askToDelete($user->fresh());

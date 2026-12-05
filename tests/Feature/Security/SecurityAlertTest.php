@@ -58,6 +58,8 @@ class SecurityAlertTest extends TestCase
 
         foreach ($triggers as $type => $event) {
             Queue::fake();
+            // Past the daily limit of alerts
+            $this->travel(1)->days();
 
             event($event);
 
@@ -67,6 +69,28 @@ class SecurityAlertTest extends TestCase
                     && $job->notifiables->first()->routes['mail'] === 'ana@example.com';
             });
         }
+    }
+
+    public function test_a_few_alerts_a_day_and_the_last_one_says_so(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+
+        foreach (range(1, SecurityAlert::PER_DAY + 2) as $i) {
+            event(new RecoveryCodesGenerated($user));
+        }
+
+        $alerts = Queue::pushed(SendQueuedNotifications::class)->map->notification;
+        $this->assertCount(SecurityAlert::PER_DAY, $alerts);
+        $this->assertSame([false, false, false, false, true], $alerts->map->last->all());
+        $this->assertStringContainsString('no te mandaremos más avisos', implode(' ', $alerts->last()->toMail(new AnonymousNotifiable)->introLines));
+
+        // Still in the activity
+        $this->assertSame(SecurityAlert::PER_DAY + 2, $user->securityEvents()->count());
+
+        $this->travel(1)->days();
+        event(new RecoveryCodesGenerated($user));
+        $this->assertCount(SecurityAlert::PER_DAY + 1, Queue::pushed(SendQueuedNotifications::class));
     }
 
     public function test_signing_in_doesnt_alert(): void
