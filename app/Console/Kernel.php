@@ -15,6 +15,9 @@ class Kernel extends ConsoleKernel
         // Security events older than 90 days
         $schedule->command('model:prune')->daily();
 
+        // Accounts whose deletion was asked for a week ago
+        $schedule->command('accounts:delete')->hourly();
+
         // Unusually many wrong passwords, codes or lockouts in the last hour
         $schedule->command('security:alert')->hourlyAt(5);
 

@@ -7,6 +7,9 @@ import { Head, Link } from "@inertiajs/vue3"
 
 defineProps<{
     mustVerifyEmail?: boolean
+    pendingEmail?: string | null
+    contactEmail?: string | null
+    deleteAt?: string | null
     status?: string
 }>()
 </script>
@@ -30,6 +33,8 @@ defineProps<{
                 >
                     <UpdateProfileInformationForm
                         :must-verify-email="mustVerifyEmail"
+                        :pending-email="pendingEmail"
+                        :contact-email="contactEmail"
                         :status="status"
                         class="max-w-xl"
                     />
@@ -57,7 +62,7 @@ defineProps<{
                 <div
                     class="card is-compact"
                 >
-                    <DeleteUserForm class="max-w-xl" />
+                    <DeleteUserForm :delete-at="deleteAt" class="max-w-xl" />
                 </div>
             </div>
         </div>

@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\AccountDeletions\AccountDeletion;
+use App\EmailChanges\EmailChange;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,6 +21,9 @@ class ProfileController extends Controller
     {
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'pendingEmail' => $request->user()->pending_email,
+            'contactEmail' => config('privacy.email'),
+            'deleteAt' => $request->user()->delete_at?->toIso8601String(),
             'status' => session('status'),
         ]);
     }
@@ -29,19 +33,19 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $user->fill($request->safe()->only(['name']))->save();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        // Not saved yet: it waits until the new address is confirmed
+        if ($request->changesEmail()) {
+            EmailChange::request($user, $request->validated('email'));
         }
-
-        $request->user()->save();
 
         return Redirect::route('profile.edit');
     }
 
     /**
-     * Delete the user's account.
+     * Ask to delete the account: it happens a week later (AccountDeletion).
      */
     public function destroy(Request $request): RedirectResponse
     {
@@ -49,15 +53,8 @@ class ProfileController extends Controller
             'password' => ['required', 'current_password'],
         ]);
 
-        $user = $request->user();
+        AccountDeletion::request($request->user());
 
-        Auth::logout();
-
-        $user->delete();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return Redirect::to('/');
+        return Redirect::route('profile.edit');
     }
 }

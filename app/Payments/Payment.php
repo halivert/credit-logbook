@@ -18,6 +18,11 @@ class Payment extends Model
         'amount',
     ];
 
+    /** Policies load the account; it mustn't go to the pages with it */
+    protected $hidden = [
+        'user',
+    ];
+
     /**
      * @return array<string, string>
      */

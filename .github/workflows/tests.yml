@@ -46,6 +46,10 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # Fails on a known advisory for a locked package
+      - name: Audit dependencies
+        run: composer audit --locked
+
       - name: Run tests
         run: php artisan test
 
@@ -62,6 +66,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Build
         run: npm run build

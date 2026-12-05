@@ -93,7 +93,10 @@ return [
     |
      */
 
-    'middleware' => ['web'],
+    // auth.session: a session opened with an old password is closed here
+    // too, and changing the password stores the new hash in this session,
+    // so the device making the change stays signed in.
+    'middleware' => ['web', 'auth.session'],
 
     /*
     |--------------------------------------------------------------------------

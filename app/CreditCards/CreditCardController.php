@@ -78,7 +78,7 @@ class CreditCardController extends Controller
         return Inertia::render('CreditCards/Show', [
             'creditCard' => $creditCard->append(['balance_used', 'available_credit', 'current_statement']),
             'readOnly' => $creditCard->isReadOnly(),
-            'cardLimit' => $creditCard->user->plan()->cardLimit(),
+            'cardLimit' => auth()->user()->plan()->cardLimit(),
             'purchases' => $purchases,
             'installmentPurchases' => $installmentPurchases,
         ]);

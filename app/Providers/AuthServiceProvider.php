@@ -14,6 +14,7 @@ use App\Savings\PocketPolicy;
 use App\Savings\Replenishment;
 use App\Savings\ReplenishmentPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Auth;
 
 class AuthServiceProvider extends ServiceProvider
@@ -41,5 +42,9 @@ class AuthServiceProvider extends ServiceProvider
             $app['hash'],
             $config['model'],
         ));
+
+        // A session closed by a new password goes to sign in again, instead
+        // of an empty 401: the person knows they had one.
+        AuthenticateSession::redirectUsing(fn () => route('login'));
     }
 }

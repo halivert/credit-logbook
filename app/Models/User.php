@@ -21,11 +21,24 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements PasskeyUser
 {
-    use HasApiTokens, HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * What reaches the browser about the signed in user (shared by
+     * HandleInertiaRequests on every page): a whitelist.
+     *
+     * @var list<string>
+     */
+    public const PUBLIC_ATTRIBUTES = [
+        'id',
+        'name',
+        'username',
+        'email',
+        'email_verified_at',
+    ];
 
     /**
      * The attributes that are mass assignable.
@@ -58,6 +71,9 @@ class User extends Authenticatable implements PasskeyUser
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'recovered_at' => 'datetime',
+        'recovered_alert_at' => 'datetime',
+        'delete_at' => 'datetime',
         'password' => 'hashed',
         'subscription' => Subscription::class,
     ];

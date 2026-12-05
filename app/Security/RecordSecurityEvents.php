@@ -3,11 +3,13 @@
 namespace App\Security;
 
 use App\Models\User;
+use App\Notifications\SecurityAlert;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Events\Dispatcher;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Events\PasswordUpdatedViaController;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
@@ -34,6 +36,7 @@ class RecordSecurityEvents
             TwoFactorAuthenticationFailed::class => 'twoFactorFailed',
             PasswordUpdatedViaController::class => fn ($event) => $this->record($event->user, SecurityEvent::PASSWORD_CHANGED),
             PasswordReset::class => fn ($event) => $this->record($event->user, SecurityEvent::PASSWORD_RESET),
+            AccountActivity::class => fn ($event) => $this->record($event->user, $event->type, detail: $event->detail, alertTo: $event->alert),
             TwoFactorAuthenticationConfirmed::class => fn ($event) => $this->record($event->user, SecurityEvent::TWO_FACTOR_ENABLED),
             TwoFactorAuthenticationDisabled::class => fn ($event) => $this->record($event->user, SecurityEvent::TWO_FACTOR_DISABLED),
             RecoveryCodesGenerated::class => fn ($event) => $this->record($event->user, SecurityEvent::RECOVERY_CODES_GENERATED),
@@ -88,15 +91,21 @@ class RecordSecurityEvents
      * Anonymous events (no account) never keep the email, only where the
      * attempt came from, for monitoring.
      */
-    private function record(mixed $user, string $type, ?string $method = null, ?string $detail = null, bool $anonymous = false): void
-    {
+    private function record(
+        mixed $user,
+        string $type,
+        ?string $method = null,
+        ?string $detail = null,
+        bool $anonymous = false,
+        ?string $alertTo = null,
+    ): void {
         if (! $user instanceof User && ! $anonymous) {
             return;
         }
 
         $request = request();
 
-        SecurityEvent::query()->forceCreate([
+        $event = SecurityEvent::query()->forceCreate([
             'user_id' => $user instanceof User ? $user->getKey() : null,
             'type' => $type,
             'method' => $method,
@@ -104,5 +113,24 @@ class RecordSecurityEvents
             'ip_address' => $request->ip(),
             'user_agent' => Str::limit((string) $request->userAgent(), 500, '') ?: null,
         ]);
+
+        if ($user instanceof User && in_array($type, SecurityEvent::ALERTED)) {
+            $this->alert($user, $event, $alertTo ?? $user->email);
+        }
+    }
+
+    /**
+     * To the address, not to the user: the queue sends it later, when the
+     * account's email may already be another.
+     */
+    private function alert(User $user, SecurityEvent $event, string $email): void
+    {
+        Notification::route('mail', $email)->notify(new SecurityAlert(
+            type: $event->type,
+            detail: $event->detail,
+            at: $event->created_at,
+            device: Device::describe($event->user_agent),
+            recoveryUrl: AccountRecovery::url($user, $email, $event->created_at),
+        ));
     }
 }

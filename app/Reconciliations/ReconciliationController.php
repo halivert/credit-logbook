@@ -31,7 +31,7 @@ class ReconciliationController extends Controller
         return Inertia::render('Reconciliations/Show', [
             'creditCard' => $creditCard,
             'readOnly' => $creditCard->isReadOnly(),
-            'cardLimit' => $creditCard->user->plan()->cardLimit(),
+            'cardLimit' => auth()->user()->plan()->cardLimit(),
             'statement' => $statement->toArray(),
             'bankAmount' => $bankStatement?->to_avoid_interest,
             'reconciliation' => $reconciliation ? [

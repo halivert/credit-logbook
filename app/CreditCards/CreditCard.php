@@ -45,6 +45,14 @@ class CreditCard extends Model
         'next_closing_date',
     ];
 
+    /**
+     * Cards are sent to the pages whole: once loaded, the account would go
+     * with them (see User::PUBLIC_ATTRIBUTES for what may)
+     */
+    protected $hidden = [
+        'user',
+    ];
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

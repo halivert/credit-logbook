@@ -22,6 +22,11 @@ class Pocket extends Model
         'balance',
     ];
 
+    /** Policies load the account; it mustn't go to the pages with it */
+    protected $hidden = [
+        'user',
+    ];
+
     protected $casts = [
         'name' => 'encrypted',
         'balance' => EncryptedMoney::class,
