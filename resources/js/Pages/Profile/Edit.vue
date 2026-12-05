@@ -10,6 +10,8 @@ defineProps<{
     pendingEmail?: string | null
     contactEmail?: string | null
     deleteAt?: string | null
+    /** Lifetime and Founder are lost with the account */
+    plan: "Free" | "Pro" | "Lifetime" | "Founder"
     status?: string
 }>()
 </script>
@@ -62,7 +64,11 @@ defineProps<{
                 <div
                     class="card is-compact"
                 >
-                    <DeleteUserForm :delete-at="deleteAt" class="max-w-xl" />
+                    <DeleteUserForm
+                        :delete-at="deleteAt"
+                        :plan="plan"
+                        class="max-w-xl"
+                    />
                 </div>
             </div>
         </div>

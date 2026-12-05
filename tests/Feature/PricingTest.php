@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\Subscription;
 use App\Models\User;
 use App\Plans\LifetimeOffer;
+use App\Plans\LifetimeSale;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
@@ -21,10 +23,11 @@ class PricingTest extends TestCase
         config(['plans.pricing_page' => true]);
     }
 
-    /** Lifetime bought at the founder price */
-    private function founderLifetimes(int $count): void
+    /** Lifetime sold at the founder price (or not) */
+    private function sell(int $count, bool $founderPrice = true): void
     {
-        User::factory()->subscribed(Subscription::Lifetime)->count($count)->create(['lifetime_founder' => true]);
+        User::factory()->subscribed(Subscription::Lifetime)->count($count)->create()
+            ->each(fn (User $user) => $user->lifetimeSale()->create(['founder_price' => $founderPrice]));
     }
 
     #[Test]
@@ -45,7 +48,7 @@ class PricingTest extends TestCase
             'plans.prices' => ['pro_monthly' => 70, 'pro_yearly' => 600, 'lifetime_founder' => 1100, 'lifetime' => 1700],
             'plans.lifetime_founder_seats' => 10,
         ]);
-        $this->founderLifetimes(3);
+        $this->sell(3);
 
         $this->get(route('pricing'))
             ->assertOk()
@@ -72,7 +75,7 @@ class PricingTest extends TestCase
     #[Test]
     public function while_there_are_seats_lifetime_is_the_founder_price_with_the_count(): void
     {
-        $this->founderLifetimes(49);
+        $this->sell(49);
 
         $this->get(route('pricing'))
             ->assertInertia(fn (Assert $page) => $page
@@ -82,7 +85,7 @@ class PricingTest extends TestCase
     #[Test]
     public function with_50_sold_lifetime_is_1499_without_the_count(): void
     {
-        $this->founderLifetimes(50);
+        $this->sell(50);
 
         $this->get(route('pricing'))
             ->assertInertia(fn (Assert $page) => $page
@@ -90,15 +93,43 @@ class PricingTest extends TestCase
     }
 
     #[Test]
-    public function only_founder_priced_lifetimes_take_a_seat(): void
+    public function a_regular_price_sale_takes_no_seat(): void
     {
         config(['plans.lifetime_founder_seats' => 2]);
-        $this->founderLifetimes(1);
-        // At the regular price, or a founder price refunded back to free
-        User::factory()->subscribed(Subscription::Lifetime)->create();
-        User::factory()->create(['lifetime_founder' => true]);
+        $this->sell(1);
+        $this->sell(3, founderPrice: false);
 
         $this->assertSame(1, LifetimeOffer::seatsLeft());
+    }
+
+    #[Test]
+    public function a_deleted_account_keeps_its_seat_so_the_price_never_goes_down(): void
+    {
+        $this->sell(50);
+        $founder = User::query()->first();
+        $founder->forceFill(['delete_at' => now()->subMinute()])->save();
+
+        Artisan::call('accounts:delete');
+
+        $this->assertModelMissing($founder);
+        $this->assertSame(50, LifetimeSale::query()->count());
+        $this->assertSame(1, LifetimeSale::query()->whereNull('user_id')->count());
+
+        $this->get(route('pricing'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('lifetime', ['price' => 1499, 'founder' => false, 'seats' => 50, 'seatsLeft' => null]));
+    }
+
+    #[Test]
+    public function a_refund_frees_the_seat(): void
+    {
+        $this->sell(50);
+        $refunded = User::query()->first();
+        $refunded->lifetimeSale->delete();
+        $refunded->forceFill(['subscription' => Subscription::Free])->save();
+
+        $this->assertSame(1, LifetimeOffer::seatsLeft());
+        $this->assertSame(999, LifetimeOffer::price());
     }
 
     #[Test]
@@ -111,12 +142,13 @@ class PricingTest extends TestCase
         $this->assertFalse(LifetimeOffer::grant($second));
 
         $this->assertSame(Subscription::Lifetime, $first->fresh()->plan());
-        $this->assertTrue($first->fresh()->lifetime_founder);
+        $this->assertTrue($first->fresh()->isLifetimeFounder());
         $this->assertSame(Subscription::Lifetime, $second->fresh()->plan());
-        $this->assertFalse($second->fresh()->lifetime_founder);
+        $this->assertFalse($second->fresh()->isLifetimeFounder());
 
-        // Granting it again keeps what they had
+        // Granting it again keeps what they had, without another sale
         $this->assertTrue(LifetimeOffer::grant($first->fresh()));
+        $this->assertSame(2, LifetimeSale::query()->count());
         $this->assertSame(0, LifetimeOffer::seatsLeft());
     }
 
@@ -129,7 +161,9 @@ class PricingTest extends TestCase
                 ->where('currentPlan', 'Founder')
                 ->where('lifetimeFounder', false));
 
-        $this->actingAs(User::factory()->subscribed(Subscription::Lifetime)->create(['lifetime_founder' => true]))
+        $this->sell(1);
+
+        $this->actingAs(User::query()->firstWhere('subscription', Subscription::Lifetime))
             ->get(route('pricing'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('currentPlan', 'Lifetime')

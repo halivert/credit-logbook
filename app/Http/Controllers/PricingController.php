@@ -32,7 +32,7 @@ class PricingController extends Controller
             ],
             'sourceUrl' => config('plans.source_url'),
             'currentPlan' => $request->user()?->plan(),
-            'lifetimeFounder' => (bool) $request->user()?->lifetime_founder,
+            'lifetimeFounder' => (bool) $request->user()?->isLifetimeFounder(),
         ]);
     }
 }

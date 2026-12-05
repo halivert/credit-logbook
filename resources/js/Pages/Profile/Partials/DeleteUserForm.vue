@@ -12,6 +12,7 @@ import { nextTick, ref } from "vue"
 defineProps<{
     /** When an asked for deletion happens */
     deleteAt?: string | null
+    plan: "Free" | "Pro" | "Lifetime" | "Founder"
 }>()
 
 const { toDateTime } = useFormat()
@@ -58,6 +59,17 @@ const closeModal = () => {
                 Se borran para siempre tus tarjetas, compras, pagos,
                 conciliaciones y passkeys. Se hace una semana después de
                 pedirlo; hasta entonces puedes cancelarlo.
+            </p>
+
+            <p
+                v-if="plan === 'Lifetime' || plan === 'Founder'"
+                class="mt-3 notice is-warning text-small"
+            >
+                {{
+                    plan === "Lifetime"
+                        ? "Tu plan de por vida se pierde al borrar la cuenta: no pasa a una cuenta nueva."
+                        : "Tu plan gratis de la beta se pierde al borrar la cuenta: no pasa a una cuenta nueva."
+                }}
             </p>
         </header>
 
