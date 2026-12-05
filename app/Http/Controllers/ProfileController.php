@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Notifications\EmailChanged;
+use App\Security\EmailChanged as EmailChangedEvent;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,13 +32,24 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $user->fill($request->safe()->only(['name', 'email']));
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $previousEmail = $user->isDirty('email') ? $user->getOriginal('email') : null;
+
+        if ($previousEmail !== null) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
+
+        // The previous address hears about it, in case it wasn't its owner;
+        // the new one has to prove it's theirs before seeing their data
+        if ($previousEmail !== null) {
+            Notification::route('mail', $previousEmail)->notify(new EmailChanged($user->email));
+            event(new EmailChangedEvent($user, $previousEmail));
+            $user->sendEmailVerificationNotification();
+        }
 
         return Redirect::route('profile.edit');
     }

@@ -4,6 +4,7 @@ import InputLabel from "@/Components/InputLabel.vue"
 import PrimaryButton from "@/Components/PrimaryButton.vue"
 import TextInput from "@/Components/TextInput.vue"
 import { Link, useForm, usePage } from "@inertiajs/vue3"
+import { computed } from "vue"
 
 defineProps<{
     mustVerifyEmail?: Boolean
@@ -15,7 +16,21 @@ const user = usePage().props.auth.user
 const form = useForm({
     name: user.name,
     email: user.email,
+    current_password: "",
 })
+
+// Changing the email asks for the password; only the name doesn't
+const emailChanged = computed(
+    () => form.email.trim().toLowerCase() !== user.email.toLowerCase(),
+)
+
+const update = () => {
+    form.transform((data) =>
+        emailChanged.value ? data : { name: data.name, email: data.email },
+    ).patch(route("profile.update"), {
+        onFinish: () => form.reset("current_password"),
+    })
+}
 </script>
 
 <template>
@@ -31,7 +46,7 @@ const form = useForm({
         </header>
 
         <form
-            @submit.prevent="form.patch(route('profile.update'))"
+            @submit.prevent="update"
             class="mt-6 space-y-6"
         >
             <div>
@@ -63,6 +78,26 @@ const form = useForm({
                 />
 
                 <InputError class="mt-2" :message="form.errors.email" />
+            </div>
+
+            <div v-if="emailChanged">
+                <InputLabel for="email_current_password" value="Contraseña actual" />
+
+                <TextInput
+                    id="email_current_password"
+                    type="password"
+                    class="mt-1 block w-full"
+                    v-model="form.current_password"
+                    required
+                    autocomplete="current-password"
+                />
+
+                <p class="mt-1 text-small text-muted">
+                    Para cambiar tu correo, confirma tu contraseña. Te
+                    mandaremos un enlace al correo nuevo para verificarlo.
+                </p>
+
+                <InputError class="mt-2" :message="form.errors.current_password" />
             </div>
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null">

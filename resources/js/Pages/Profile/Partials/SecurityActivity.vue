@@ -33,6 +33,7 @@ const descriptions: Record<string, string> = {
     lockout: "Demasiados intentos: el inicio de sesión se bloqueó un momento",
     password_changed: "Contraseña cambiada",
     password_reset: "Contraseña restablecida por correo",
+    email_changed: "Correo de la cuenta cambiado",
     two_factor_enabled: "Verificación en dos pasos activada",
     two_factor_disabled: "Verificación en dos pasos desactivada",
     recovery_codes_generated: "Nuevos códigos de recuperación",

@@ -31,6 +31,16 @@ class InvitationTest extends TestCase
     }
 
     #[Test]
+    public function invited_accounts_reach_their_data_without_verifying_again(): void
+    {
+        $this->artisan('user:invite', ['email' => 'ana@example.com', 'name' => 'Ana'])->assertSuccessful();
+
+        $this->actingAs(User::query()->sole())
+            ->get(route('credit-cards.index'))
+            ->assertOk();
+    }
+
+    #[Test]
     public function invited_people_are_free_unless_founders(): void
     {
         $this->artisan('user:invite', ['email' => 'ana@example.com', 'name' => 'Ana'])->assertSuccessful();
