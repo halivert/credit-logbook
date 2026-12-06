@@ -154,6 +154,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::put('/tarjetas/{creditCard}/conciliacion', [ReconciliationController::class, 'update'])
         ->name('credit-cards.reconciliation.update');
 
+    Route::post('/compras/{purchase}/siguiente-corte', [ReconciliationController::class, 'moveToNextPeriod'])
+        ->name('purchases.next-period');
+
     Route::post('/tarjetas/{creditCard}/ajustes', [ReconciliationController::class, 'storeAdjustment'])
         ->name('credit-cards.adjustments.store');
 

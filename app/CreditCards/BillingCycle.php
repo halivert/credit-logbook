@@ -38,6 +38,16 @@ final readonly class BillingCycle
         return $this->nextOccurrence($this->closingDay, $from ?? $this->today());
     }
 
+    /**
+     * The closing of the period still open: on a closing day that's next
+     * month's, as today's period has just closed. The latest a purchase can
+     * be applied (pending at the bank, it may go to the next statement).
+     */
+    public function openPeriodClosing(): CarbonImmutable
+    {
+        return $this->nextClosing($this->today()->addDay());
+    }
+
     public function nextDue(?CarbonImmutable $from = null): CarbonImmutable
     {
         return $this->nextOccurrence($this->dueDay, $from ?? $this->today());

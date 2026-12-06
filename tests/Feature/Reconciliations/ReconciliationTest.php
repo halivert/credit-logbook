@@ -210,6 +210,62 @@ class ReconciliationTest extends TestCase
     }
 
     #[Test]
+    public function a_purchase_pending_at_the_bank_goes_to_the_next_closing(): void
+    {
+        $pending = Purchase::factory()->for($this->creditCard)->create([
+            'concept' => 'Pendiente',
+            'date' => '2026-11-19',
+            'amount' => '400',
+        ]);
+
+        $this->bankSays('850.50');
+
+        $this->page()
+            ->where('reconciliation.difference', -400)
+            ->where('lines.1.concept', 'Pendiente')
+            ->where('lines.1.purchase_id', $pending->id);
+
+        $this->actingAs($this->creditCard->user)
+            ->post(route('purchases.next-period', $pending))
+            ->assertRedirect(route('credit-cards.reconciliation.show', $this->creditCard));
+
+        $this->assertSame('2026-11-21', $pending->fresh()->applied_on->toDateString());
+
+        $this->page()
+            ->where('reconciliation.difference', 0)
+            ->where('reconciliation.matched', true)
+            ->has('lines', 1);
+    }
+
+    #[Test]
+    public function only_purchases_of_the_closed_period_can_go_to_the_next_one(): void
+    {
+        $installments = Purchase::factory()->for($this->creditCard)->create([
+            'date' => '2026-09-10',
+            'amount' => '1200',
+            'installment_count' => 12,
+            'installment_amount' => '100',
+        ]);
+        $later = Purchase::factory()->for($this->creditCard)->create(['date' => '2026-11-25']);
+
+        $this->page()
+            ->where('lines.1.kind', 'installment')
+            ->where('lines.1.purchase_id', null);
+
+        foreach ([$installments, $later] as $purchase) {
+            $this->actingAs($this->creditCard->user)
+                ->post(route('purchases.next-period', $purchase))
+                ->assertStatus(422);
+
+            $this->assertNull($purchase->fresh()->applied_on);
+        }
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('purchases.next-period', $this->creditCard->purchases()->first()))
+            ->assertNotFound();
+    }
+
+    #[Test]
     public function a_user_cannot_reconcile_someone_elses_card(): void
     {
         $adjustment = Adjustment::factory()->for($this->creditCard)->create();

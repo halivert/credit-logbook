@@ -12,6 +12,8 @@ import ReadOnlyNotice from "@/Components/CreditCards/ReadOnlyNotice.vue"
 import { useFormat } from "@/format"
 
 type Line = {
+    /** Purchases and returns, which can go to the next statement */
+    purchase_id: string | null
     date: string
     concept: string
     amount: number
@@ -54,6 +56,15 @@ const difference = computed(() => props.reconciliation?.difference ?? 0)
 function adjust() {
     router.post(
         route("credit-cards.adjustments.store", props.creditCard),
+        {},
+        { preserveScroll: true },
+    )
+}
+
+/** Pending at the bank at the closing: it goes to the next statement */
+function moveToNextPeriod(line: Line) {
+    router.post(
+        route("purchases.next-period", line.purchase_id!),
         {},
         { preserveScroll: true },
     )
@@ -242,6 +253,14 @@ const secondary = "btn inline-flex justify-center items-center"
                                 <p class="text-note text-muted">
                                     {{ toShortDate(line.date) }}
                                 </p>
+                                <button
+                                    v-if="!readOnly && line.purchase_id"
+                                    type="button"
+                                    class="mt-1 text-note text-muted underline hover:text-ink"
+                                    @click="moveToNextPeriod(line)"
+                                >
+                                    No entró en este corte
+                                </button>
                             </div>
                             <p
                                 :class="{

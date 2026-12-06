@@ -27,7 +27,9 @@ class UpdatePurchaseRequest extends FormRequest
         $rules = [
             'concept' => 'required|string|max:255',
             'date' => 'required|date_format:Y-m-d|before_or_equal:today',
-            'applied_on' => 'nullable|date_format:Y-m-d|after_or_equal:date|before_or_equal:today',
+            // Pending at the bank on the closing day: it may go to the next statement
+            'applied_on' => 'nullable|date_format:Y-m-d|after_or_equal:date|before_or_equal:'
+                .$this->purchase->creditCard->billingCycle()->openPeriodClosing()->toDateString(),
             'amount' => ['required', ...Money::rules()],
         ];
 
@@ -43,6 +45,13 @@ class UpdatePurchaseRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    public function messages(): array
+    {
+        return [
+            'applied_on.before_or_equal' => 'No puede ser después del siguiente corte de la tarjeta.',
+        ];
     }
 
     public function attributes(): array
