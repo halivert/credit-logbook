@@ -32,6 +32,7 @@ class PurchaseController extends Controller
             'defaultDate' => $reconciling
                 ? $creditCard->billingCycle()->lastClosing()->toDateString()
                 : null,
+            'maxAppliedOn' => $creditCard->billingCycle()->openPeriodClosing()->toDateString(),
         ]);
     }
 
@@ -65,6 +66,7 @@ class PurchaseController extends Controller
             'baseInstallmentAmount' => $purchase->installment_count
                 ? number_format((float) $purchase->getRawOriginal('installment_amount'), 2, '.', '')
                 : null,
+            'maxAppliedOn' => $purchase->creditCard->billingCycle()->openPeriodClosing()->toDateString(),
         ]);
     }
 

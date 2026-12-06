@@ -46,7 +46,9 @@ class StorePurchaseRequest extends FormRequest
             'is_refund' => 'required|boolean',
             'concept' => 'required|string|max:255',
             'date' => 'required|date_format:Y-m-d|before_or_equal:today',
-            'applied_on' => 'nullable|date_format:Y-m-d|after_or_equal:date|before_or_equal:today',
+            // Pending at the bank on the closing day: it may go to the next statement
+            'applied_on' => 'nullable|date_format:Y-m-d|after_or_equal:date|before_or_equal:'
+                .$this->creditCard->billingCycle()->openPeriodClosing()->toDateString(),
             // Returns are positive here, they're stored as negative
             'amount' => ['required', ...Money::rules()],
 
@@ -55,6 +57,13 @@ class StorePurchaseRequest extends FormRequest
             'installment_count' => [$exclude, 'required', 'integer', 'min:1', 'max:'.self::MAX_INSTALLMENTS],
             'commission' => [$exclude, 'nullable', ...Money::rules('0')],
             'interest_rate' => [$exclude, 'nullable', 'decimal:0,2', 'min:0', 'max:200'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'applied_on.before_or_equal' => 'No puede ser después del siguiente corte de la tarjeta.',
         ];
     }
 

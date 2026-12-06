@@ -6,6 +6,7 @@ use App\CreditCards\CreditCard;
 use App\CreditCards\PeriodCharges;
 use App\CreditCards\Statement;
 use App\Http\Controllers\Controller;
+use App\Purchases\Purchase;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,6 +88,43 @@ class ReconciliationController extends Controller
         return to_route('credit-cards.reconciliation.show', $creditCard);
     }
 
+    /**
+     * A purchase the bank still had pending at the closing: it goes to the
+     * next statement, applied the day after the closing. Corrected later
+     * from the purchase's form if the bank applies it another day.
+     */
+    public function moveToNextPeriod(Purchase $purchase): RedirectResponse
+    {
+        $this->authorize('update', $purchase);
+
+        $creditCard = $purchase->creditCard;
+        $closing = $creditCard->statement()->closing;
+
+        abort_unless(
+            PeriodCharges::of($creditCard, $closing)
+                ->where('kind', '!=', 'installment')
+                ->contains('purchase_id', $purchase->id),
+            422,
+            'Esa compra no está en este corte.',
+        );
+
+        $nextDay = $closing->addDay()->toDateString();
+
+        $purchase->update(['applied_on' => $nextDay]);
+
+        // What was saved for it goes with it, unless the next closing already
+        // has its own
+        $next = $creditCard->billingCycle()->nextClosing($closing->addDay())->toDateString();
+
+        if (! $purchase->savings()->where('closing_date', $next)->exists()) {
+            $purchase->savings()
+                ->where('closing_date', $closing->toDateString())
+                ->update(['closing_date' => $next]);
+        }
+
+        return to_route('credit-cards.reconciliation.show', $creditCard);
+    }
+
     public function destroyAdjustment(Adjustment $adjustment): RedirectResponse
     {
         $this->authorize('update', $adjustment->creditCard);
@@ -116,7 +154,7 @@ class ReconciliationController extends Controller
      * returns, the installments billed at its closing, adjustments and
      * payments.
      *
-     * @return Collection<int, array{date: string, concept: string, amount: float, kind: string}>
+     * @return Collection<int, array{purchase_id: ?string, date: string, concept: string, amount: float, kind: string}>
      */
     private function periodLines(CreditCard $creditCard, Statement $statement): Collection
     {
@@ -124,6 +162,8 @@ class ReconciliationController extends Controller
         $range = [PeriodCharges::periodStart($creditCard->billingCycle(), $closing)->toDateString(), $closing->toDateString()];
 
         $charges = PeriodCharges::of($creditCard, $closing)->map(fn (array $charge) => [
+            // To move a purchase to the next statement; installments stay
+            'purchase_id' => $charge['kind'] === 'installment' ? null : $charge['purchase_id'],
             'date' => $charge['date'],
             'concept' => $charge['concept'],
             'amount' => Money::fromCents($charge['cents']),
@@ -138,6 +178,7 @@ class ReconciliationController extends Controller
                 'concept' => $adjustment->concept,
                 'amount' => (float) $adjustment->amount,
                 'kind' => 'adjustment',
+                'purchase_id' => null,
             ]);
 
         $payments = $creditCard->payments()
@@ -148,6 +189,7 @@ class ReconciliationController extends Controller
                 'concept' => 'Pago',
                 'amount' => -(float) $payment->amount,
                 'kind' => 'payment',
+                'purchase_id' => null,
             ]);
 
         return $charges->concat($adjustments)->concat($payments)

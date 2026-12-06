@@ -16,6 +16,8 @@ const props = defineProps<{
     returnTo?: "reconciliation" | null
     defaultDate?: string | null
     defaultKind?: "refund" | null
+    /** The next closing: a purchase still pending may go there */
+    maxAppliedOn: string
 }>()
 
 type Kind = "purchase" | "installments" | "refund"
@@ -37,6 +39,7 @@ const form = useForm({
     installment_count: "",
     installment_amount: "",
     commission: "",
+    applied_on: "",
 })
 
 const suggestedInstallment = computed(() =>
@@ -267,6 +270,34 @@ function submit() {
                                 />
                             </div>
                         </template>
+
+                        <div>
+                            <InputLabel for="applied_on">
+                                Fecha de aplicación
+                                <span class="text-muted">(opcional)</span>
+                            </InputLabel>
+
+                            <TextInput
+                                id="applied_on"
+                                type="date"
+                                class="mt-1 block w-1/2"
+                                :min="form.date"
+                                :max="maxAppliedOn"
+                                v-model="form.applied_on"
+                            />
+
+                            <p class="mt-1 text-small text-muted">
+                                Cuando el banco la carga después de la fecha
+                                de compra. ¿El banco todavía la tiene
+                                pendiente? Pon la fecha en que esperas que la
+                                aplique; corrígela cuando la veas aplicada.
+                            </p>
+
+                            <InputError
+                                class="mt-2"
+                                :message="form.errors.applied_on"
+                            />
+                        </div>
 
                         <p
                             v-if="form.kind === 'refund'"

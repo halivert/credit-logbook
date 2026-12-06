@@ -14,6 +14,8 @@ const props = defineProps<{
     creditCard: CreditCard
     purchase: Purchase
     baseInstallmentAmount: string | null
+    /** The next closing: a purchase still pending may go there */
+    maxAppliedOn: string
 }>()
 
 const form = useForm({
@@ -288,12 +290,15 @@ function submit() {
                                 type="date"
                                 class="mt-1 block w-1/2"
                                 :min="form.date"
+                                :max="maxAppliedOn"
                                 v-model="form.applied_on"
                             />
 
                             <p class="mt-1 text-small text-muted">
                                 Cuando el banco la carga después de la fecha
-                                de compra.
+                                de compra. ¿El banco todavía la tiene
+                                pendiente? Pon la fecha en que esperas que la
+                                aplique; corrígela cuando la veas aplicada.
                             </p>
 
                             <InputError
