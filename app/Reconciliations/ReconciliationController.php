@@ -150,7 +150,7 @@ class ReconciliationController extends Controller
     }
 
     /**
-     * What the closed period had, like the statement lists it: purchases and
+     * What the closed period had, newest first: purchases and
      * returns, the installments billed at its closing, adjustments and
      * payments.
      *
@@ -193,7 +193,9 @@ class ReconciliationController extends Controller
             ]);
 
         return $charges->concat($adjustments)->concat($payments)
-            ->sortBy('date')
+            // Newest first: what didn't make it to the statement is most
+            // likely among the latest
+            ->sortByDesc('date')
             ->values();
     }
 }

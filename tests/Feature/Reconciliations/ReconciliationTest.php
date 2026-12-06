@@ -186,13 +186,14 @@ class ReconciliationTest extends TestCase
 
         $this->page()
             ->has('lines', 4)
-            ->where('lines.0.concept', 'Devolución')
-            ->where('lines.0.kind', 'refund')
-            ->where('lines.1.kind', 'payment')
-            ->where('lines.1.amount', -500)
-            ->where('lines.2.amount', 850.5)
-            ->where('lines.3.concept', 'Laptop · mensualidad 3 de 12')
-            ->where('lines.3.amount', 1000);
+            // Newest first
+            ->where('lines.0.concept', 'Laptop · mensualidad 3 de 12')
+            ->where('lines.0.amount', 1000)
+            ->where('lines.1.amount', 850.5)
+            ->where('lines.2.kind', 'payment')
+            ->where('lines.2.amount', -500)
+            ->where('lines.3.concept', 'Devolución')
+            ->where('lines.3.kind', 'refund');
     }
 
     #[Test]
@@ -222,8 +223,8 @@ class ReconciliationTest extends TestCase
 
         $this->page()
             ->where('reconciliation.difference', -400)
-            ->where('lines.1.concept', 'Pendiente')
-            ->where('lines.1.purchase_id', $pending->id);
+            ->where('lines.0.concept', 'Pendiente')
+            ->where('lines.0.purchase_id', $pending->id);
 
         $this->actingAs($this->creditCard->user)
             ->post(route('purchases.next-period', $pending))
@@ -249,8 +250,8 @@ class ReconciliationTest extends TestCase
         $later = Purchase::factory()->for($this->creditCard)->create(['date' => '2026-11-25']);
 
         $this->page()
-            ->where('lines.1.kind', 'installment')
-            ->where('lines.1.purchase_id', null);
+            ->where('lines.0.kind', 'installment')
+            ->where('lines.0.purchase_id', null);
 
         foreach ([$installments, $later] as $purchase) {
             $this->actingAs($this->creditCard->user)
