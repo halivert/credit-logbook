@@ -5,13 +5,15 @@ namespace App\Console\Commands;
 use App\Enums\Subscription;
 use App\Invitations\Invitation;
 use App\Models\User;
+use App\Notifications\Invitation as InvitationEmail;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
  * Registration is closed during the beta: the admin creates the account and
- * shares the link to choose a password.
+ * the link to choose a password goes out by email. It's printed too, in case
+ * the email doesn't arrive.
  */
 class InviteUserCommand extends Command
 {
@@ -19,9 +21,10 @@ class InviteUserCommand extends Command
         {email : Their email, to sign in}
         {name : Their name}
         {--founder : Free as promised to the beta testers}
-        {--again : A new link for someone already invited}';
+        {--again : A new link for someone already invited}
+        {--link-only : Print the link without emailing it}';
 
-    protected $description = 'Create an account and print a link to choose its password';
+    protected $description = 'Create an account and email a link to choose its password';
 
     public function handle(): int
     {
@@ -53,10 +56,19 @@ class InviteUserCommand extends Command
             $user->forceFill(['subscription' => Subscription::Founder])->save();
         }
 
+        $url = Invitation::url($user);
+
         $this->components->info("Cuenta de {$user->email} ({$user->subscription->value}).");
-        $this->line('Comparte este enlace para que elija su contraseña. Vence en '.Invitation::DAYS.' días y sirve una vez:');
+
+        if ($this->option('link-only')) {
+            $this->line('Comparte este enlace para que elija su contraseña. Vence en '.Invitation::DAYS.' días y sirve una vez:');
+        } else {
+            $user->notify(new InvitationEmail($url));
+            $this->line('Le enviamos el enlace por correo. Si no le llega, compártele este; vence en '.Invitation::DAYS.' días y sirve una vez:');
+        }
+
         $this->newLine();
-        $this->line(Invitation::url($user));
+        $this->line($url);
         $this->newLine();
 
         return self::SUCCESS;
