@@ -5,6 +5,8 @@ import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import CreditCardSummary from "@/Components/CreditCards/CreditCardSummary.vue"
 import Pagination from "@/Components/Pagination.vue"
 import LockIcon from "@/Components/Icons/LockIcon.vue"
+import TourDialog from "@/Components/Tour/TourDialog.vue"
+import LogbookTour from "@/Components/Welcome/LogbookTour.vue"
 
 defineProps<{
     creditCards: LengthAwarePaginator<CreditCard>
@@ -19,11 +21,12 @@ defineProps<{
 
     <AuthenticatedLayout>
         <template #header>
-            <h2
-                class="text-large sm:text-title text-ink"
-            >
-                Tarjetas
-            </h2>
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-large sm:text-title text-ink">Tarjetas</h2>
+                <TourDialog title="Así funciona Tarjetero">
+                    <LogbookTour />
+                </TourDialog>
+            </div>
         </template>
 
         <div class="py-6 sm:py-12">

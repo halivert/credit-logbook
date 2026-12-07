@@ -5,7 +5,9 @@ namespace Tests\Feature\Invitations;
 use App\Enums\Subscription;
 use App\Invitations\Invitation;
 use App\Models\User;
+use App\Notifications\Invitation as InvitationEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,6 +30,58 @@ class InvitationTest extends TestCase
         $this->assertSame('ana', $user->username);
         $this->assertSame(Subscription::Founder, $user->subscription);
         $this->assertNotNull($user->email_verified_at);
+    }
+
+    #[Test]
+    public function the_link_goes_out_by_email(): void
+    {
+        Notification::fake();
+
+        $this->artisan('user:invite', ['email' => 'ana@example.com', 'name' => 'Ana'])->assertSuccessful();
+
+        $user = User::query()->sole();
+
+        Notification::assertSentTo($user, InvitationEmail::class, function (InvitationEmail $email) use ($user) {
+            $this->get($email->url)->assertRedirect();
+            $this->assertStringContainsString('/invitacion/'.$user->id, $email->url);
+
+            return $email->toMail($user)->actionUrl === $email->url;
+        });
+    }
+
+    #[Test]
+    public function a_new_link_goes_out_by_email_too(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'ana@example.com']);
+
+        $this->artisan('user:invite', ['email' => 'ana@example.com', 'name' => 'Ana', '--again' => true])->assertSuccessful();
+
+        Notification::assertSentTo($user, InvitationEmail::class);
+    }
+
+    #[Test]
+    public function link_only_doesnt_email(): void
+    {
+        Notification::fake();
+
+        $this->artisan('user:invite', ['email' => 'ana@example.com', 'name' => 'Ana', '--link-only' => true])
+            ->expectsOutputToContain('/invitacion/')
+            ->assertSuccessful();
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function a_failed_invitation_emails_nobody(): void
+    {
+        Notification::fake();
+        User::factory()->create(['email' => 'ana@example.com']);
+
+        $this->artisan('user:invite', ['email' => 'ana@example.com', 'name' => 'Ana'])->assertFailed();
+        $this->artisan('user:invite', ['email' => 'no-es-correo', 'name' => 'Ana'])->assertFailed();
+
+        Notification::assertNothingSent();
     }
 
     #[Test]
