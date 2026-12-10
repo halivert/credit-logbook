@@ -3,15 +3,24 @@
 namespace Tests\Feature;
 
 use App\CreditCards\CreditCard;
+use App\Enums\Subscription;
 use App\Payments\Payment;
 use App\Purchases\Purchase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_the_profile_knows_the_plan_lost_by_deleting_the_account(): void
+    {
+        $this->actingAs(User::factory()->subscribed(Subscription::Lifetime)->create())
+            ->get(route('profile.edit'))
+            ->assertInertia(fn (Assert $page) => $page->where('plan', 'Lifetime'));
+    }
 
     public function test_profile_information_can_be_updated(): void
     {

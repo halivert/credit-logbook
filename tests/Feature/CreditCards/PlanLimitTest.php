@@ -66,6 +66,13 @@ class PlanLimitTest extends TestCase
             $this->actingAs($user)->post(route('credit-cards.store'), $this->cardPayload())->assertRedirect();
 
             $this->assertSame(6, $user->creditCards()->count());
+
+            // And every one of them can be edited
+            $newest = $user->creditCards()->latest('id')->first();
+            $this->assertNull($user->writableCreditCardIds());
+            $this->put(route('credit-cards.update', $newest), ['name' => 'Otra'])
+                ->assertSessionHasNoErrors()
+                ->assertRedirect();
         }
     }
 

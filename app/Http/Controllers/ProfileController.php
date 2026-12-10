@@ -26,6 +26,8 @@ class ProfileController extends Controller
             'pendingEmail' => $request->user()->pending_email,
             'contactEmail' => config('privacy.email'),
             'deleteAt' => $request->user()->delete_at?->toIso8601String(),
+            // Lifetime and Founder are lost with the account: said before deleting
+            'plan' => $request->user()->plan(),
             'status' => session('status'),
         ]);
     }

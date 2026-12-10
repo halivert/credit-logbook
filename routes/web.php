@@ -3,6 +3,7 @@
 use App\AccountDeletions\AccountDeletionController;
 use App\CreditCards\CreditCardController;
 use App\EmailChanges\EmailChangeController;
+use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
 use App\Invitations\InvitationController;
@@ -44,6 +45,7 @@ Route::get('/invitacion/{user}', InvitationController::class)
 Route::get('/terminos', fn () => Inertia::render('Terms', [
     'owner' => config('privacy.owner'),
     'email' => config('privacy.email'),
+    'sourceUrl' => config('plans.source_url'),
 ]))->name('terms');
 
 // Aviso de privacidad (LFPDPPP)
@@ -91,6 +93,9 @@ Route::middleware(['signed', 'throttle:6,1'])->group(function () {
     Route::post('/cuenta/no-borrar/{user}', [AccountDeletionController::class, 'cancel'])
         ->name('account-deletion.cancel.store');
 });
+
+// Plans and prices, behind PRICING_PAGE until charging is ready
+Route::get('/precios', PricingController::class)->name('pricing');
 
 // URLs in Spanish (without accents, they break when copied); route names
 // stay in English like the rest of the code.
