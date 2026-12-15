@@ -52,6 +52,12 @@ final class SavingsOverview
         return $this->cards->sum(fn (array $card) => $card['owed'] ? Money::toCents($card['owed']['remaining']) : 0);
     }
 
+    /** Already paid of the closings owed, on the cards paid from the pockets */
+    public function paidCents(): int
+    {
+        return $this->cards->sum(fn (array $card) => $card['owed'] ? Money::toCents($card['owed']['paid']) : 0);
+    }
+
     public function replenishCents(): int
     {
         return Money::toCents($this->replenish['total']);
@@ -67,12 +73,12 @@ final class SavingsOverview
     }
 
     /**
-     * What the pockets should have: what's marked as saved, minus what was
-     * taken from them and is still to put back.
+     * What the pockets should have: what's marked as saved, minus what
+     * already went to the cards and what was taken and is still to put back.
      */
     public function expectedInPocketsCents(): int
     {
-        return $this->savedCents() - $this->replenishCents();
+        return $this->savedCents() - $this->paidCents() - $this->replenishCents();
     }
 
     /**
@@ -86,11 +92,15 @@ final class SavingsOverview
         $periods = $user->creditCards()->orderBy('created_at')->get()->map(function (CreditCard $creditCard) {
             $statement = $creditCard->statement();
             $owed = $statement->remainingCents > 0;
+            $firstMarked = PaidClosingCharges::firstMarked($creditCard);
 
             return [
                 'creditCard' => $creditCard,
                 'statement' => $statement,
                 'owed' => $owed,
+                'paid' => $firstMarked?->lte($statement->closing)
+                    ? $statement->toAvoidInterestCents - $statement->remainingCents
+                    : 0,
                 // A paid closing has nothing left to save for
                 'current' => $owed ? PeriodCharges::of($creditCard, $statement->closing) : collect(),
                 'next' => PeriodCharges::of($creditCard, $statement->nextClosing),
@@ -113,6 +123,7 @@ final class SavingsOverview
                     'due_date' => $period['statement']->due->toDateString(),
                     'to_avoid_interest' => Money::fromCents($period['statement']->toAvoidInterestCents),
                     'remaining' => Money::fromCents($period['statement']->remainingCents),
+                    'paid' => Money::fromCents($period['paid']),
                 ] : null,
                 'next_closing_date' => $period['statement']->nextClosing->toDateString(),
                 'charges' => self::withSaved($period['current'], $period['statement']->closing, $saved)

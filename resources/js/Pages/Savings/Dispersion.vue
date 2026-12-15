@@ -15,8 +15,13 @@ const props = defineProps<{
     pockets: Pocket[]
     /** What the pockets have, as typed in from the bank */
     inPockets: Money
-    /** What's saved minus what's owed to the pockets */
+    /** saved − paid − replenish */
     expected: Money
+    saved: Money
+    /** Already paid of the closings owed */
+    paid: Money
+    /** Owed to the pockets */
+    replenish: Money
     /** inPockets − expected: positive is more, negative missing */
     difference: Money
     /** Left to pay of the cards' closings owed */
@@ -108,6 +113,11 @@ function store() {
                     </div>
                     <div class="col-span-2">
                         <dt class="sr-only">Diferencia</dt>
+                        <dd class="text-note text-muted">
+                            Guardado {{ toCurrency(saved) }} − ya pagado
+                            {{ toCurrency(paid) }} − por reponer
+                            {{ toCurrency(replenish) }}
+                        </dd>
                         <dd
                             class="text-small"
                             :class="difference === 0 ? 'text-success' : 'text-warning'"
@@ -117,7 +127,7 @@ function store() {
                             </template>
                             <template v-else-if="difference > 0">
                                 Sobran {{ toCurrency(difference) }}: algo
-                                guardado sin marcar.
+                                guardado o pagado sin marcar.
                             </template>
                             <template v-else>
                                 Faltan {{ toCurrency(-difference) }}: algo

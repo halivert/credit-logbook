@@ -47,11 +47,21 @@ final class PaidClosingCharges
             : $statement->closing;
     }
 
-    private static function ofCard(CreditCard $creditCard, bool $readOnly): Collection
+    /** The first closing anything of the card was marked as saved */
+    public static function firstMarked(CreditCard $creditCard): ?CarbonImmutable
     {
         $first = Saving::query()
             ->whereHas('purchase', fn ($query) => $query->whereBelongsTo($creditCard))
             ->min('closing_date');
+
+        return $first
+            ? $creditCard->billingCycle()->nextClosing(CarbonImmutable::parse($first)->startOfDay())
+            : null;
+    }
+
+    private static function ofCard(CreditCard $creditCard, bool $readOnly): Collection
+    {
+        $first = self::firstMarked($creditCard);
 
         if (! $first) {
             return collect();
@@ -61,7 +71,7 @@ final class PaidClosingCharges
         $last = self::lastPaid($creditCard);
         $closings = [];
 
-        for ($closing = $cycle->nextClosing(CarbonImmutable::parse($first)->startOfDay()); $closing->lte($last); $closing = $cycle->nextClosing($closing->addDay())) {
+        for ($closing = $first; $closing->lte($last); $closing = $cycle->nextClosing($closing->addDay())) {
             $closings[] = $closing;
         }
 
