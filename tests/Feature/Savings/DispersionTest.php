@@ -4,6 +4,7 @@ namespace Tests\Feature\Savings;
 
 use App\CreditCards\CreditCard;
 use App\Models\User;
+use App\Payments\Payment;
 use App\Purchases\Purchase;
 use App\Savings\Pocket;
 use App\Savings\Replenishment;
@@ -103,6 +104,30 @@ class DispersionTest extends TestCase
                 ->where('expected', 250.5)
                 ->where('inPockets', 250.5)
                 ->where('difference', 0));
+    }
+
+    #[Test]
+    public function what_was_already_paid_of_a_closing_is_not_expected_in_the_pockets(): void
+    {
+        $super = $this->unpaidSuper();
+        $pay = fn (string $amount) => Payment::factory()->for($super->creditCard)
+            ->create(['date' => '2026-11-26', 'amount' => $amount]);
+        $assertExpected = fn (float|int $expected) => $this->get(route('dispersion.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('expected', $expected));
+
+        // A card never marked isn't paid from the pockets
+        $pay('300');
+        $assertExpected(0);
+
+        // Marked: that money is already at the bank
+        $this->save($super, '300');
+        $assertExpected(0);
+
+        // The rest is set aside, and then paid
+        $this->save($super, '850.50');
+        $assertExpected(550.5);
+        $pay('550.50');
+        $assertExpected(0);
     }
 
     #[Test]

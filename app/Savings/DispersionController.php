@@ -41,6 +41,9 @@ class DispersionController extends Controller
             ]),
             'inPockets' => Money::fromCents($inPocketsCents),
             'expected' => Money::fromCents($expectedCents),
+            'saved' => Money::fromCents($overview->savedCents()),
+            'paid' => Money::fromCents($overview->paidCents()),
+            'replenish' => Money::fromCents($overview->replenishCents()),
             // Positive is more than there should be, negative missing
             'difference' => Money::fromCents($inPocketsCents - $expectedCents),
             'toPay' => Money::fromCents($overview->toPayCents()),
