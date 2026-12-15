@@ -30,7 +30,7 @@ const steps: TourStep[] = [
     {
         label: "¿Cuadra?",
         title: "Revisas que cuadre",
-        text: "Tus apartados deberían tener lo que marcaste como guardado, menos lo que sacaste y aún no repones. Si sobra o falta, algo no se anotó.",
+        text: "Tus apartados deberían tener lo que marcaste como guardado, menos lo que ya pagaste del corte y lo que sacaste y aún no repones. Si sobra o falta, algo no se anotó.",
     },
     {
         label: "Repartir",
