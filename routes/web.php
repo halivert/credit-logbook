@@ -13,6 +13,7 @@ use App\Savings\DispersionController;
 use App\Savings\PocketController;
 use App\Savings\ReplenishmentController;
 use App\Savings\SavingsController;
+use App\StatementImports\StatementImportController;
 use App\Security\AccountRecoveryController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -162,6 +163,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::delete('/ajustes/{adjustment}', [ReconciliationController::class, 'destroyAdjustment'])
         ->name('adjustments.destroy');
+
+    /**
+     * Importing a statement turned into CSV by the person's own AI assistant
+     */
+    Route::get('/tarjetas/{creditCard}/importar', [StatementImportController::class, 'create'])
+        ->name('credit-cards.statement-import.create');
+
+    Route::post('/tarjetas/{creditCard}/importar', [StatementImportController::class, 'store'])
+        ->name('credit-cards.statement-import.store');
 
     /**
      * Payments

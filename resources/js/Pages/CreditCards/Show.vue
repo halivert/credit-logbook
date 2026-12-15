@@ -77,13 +77,23 @@ function deletePurchase(purchase: Purchase) {
                 </div>
 
                 <!-- Nothing to do there on a read-only card -->
-                <Link
+                <div
                     v-if="!readOnly"
-                    :href="route('credit-cards.reconciliation.show', creditCard)"
-                    class="block text-center link"
+                    class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-center"
                 >
-                    Conciliar con tu estado de cuenta
-                </Link>
+                    <Link
+                        :href="route('credit-cards.reconciliation.show', creditCard)"
+                        class="link"
+                    >
+                        Conciliar con tu estado de cuenta
+                    </Link>
+                    <Link
+                        :href="route('credit-cards.statement-import.create', creditCard)"
+                        class="link"
+                    >
+                        Importar estado de cuenta
+                    </Link>
+                </div>
 
                 <section v-if="installmentPurchases.length">
                     <h3
