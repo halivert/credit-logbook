@@ -120,7 +120,7 @@ function store() {
                         </dd>
                         <dd
                             class="text-small"
-                            :class="difference === 0 ? 'text-success' : 'text-warning'"
+                            :class="difference >= 0 ? 'text-success' : 'text-warning'"
                         >
                             <template v-if="difference === 0">
                                 Cuadra con lo guardado.
