@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Gate;
 
 class UpdatePurchaseRequest extends FormRequest
 {
+    use ValidatesShares;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -31,6 +33,7 @@ class UpdatePurchaseRequest extends FormRequest
             'applied_on' => 'nullable|date_format:Y-m-d|after_or_equal:date|before_or_equal:'
                 .$this->purchase->creditCard->billingCycle()->openPeriodClosing()->toDateString(),
             'amount' => ['required', ...Money::rules()],
+            ...$this->shareRules(),
         ];
 
         if ($this->purchase->is_installment_purchase) {
@@ -45,6 +48,11 @@ class UpdatePurchaseRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    protected function isRefund(): bool
+    {
+        return $this->purchase->is_refund;
     }
 
     public function messages(): array
@@ -65,6 +73,7 @@ class UpdatePurchaseRequest extends FormRequest
             'installment_count' => __('labels.installment_count'),
             'commission' => __('labels.commission'),
             'interest_rate' => __('labels.interest_rate'),
+            ...$this->shareAttributes(),
         ];
     }
 

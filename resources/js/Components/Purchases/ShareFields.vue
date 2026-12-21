@@ -1,0 +1,106 @@
+<script setup lang="ts">
+import { computed } from "vue"
+import InputError from "@/Components/InputError.vue"
+import TextInput from "@/Components/TextInput.vue"
+import TrashIcon from "@/Components/Icons/TrashIcon.vue"
+import { useFormat } from "@/format"
+
+export type ShareInput = { name: string; amount: string }
+
+const props = defineProps<{
+    /** The purchase's amount as typed */
+    amount: string
+    /** Names already used, to suggest them */
+    names: string[]
+    errors: Partial<Record<string, string>>
+}>()
+
+const shares = defineModel<ShareInput[]>({ required: true })
+
+const { toCurrency } = useFormat()
+
+const toCents = (value: string) => Math.round(Number(value) * 100) || 0
+
+/** What isn't given to anyone is the card holder's */
+const yours = computed(
+    () =>
+        (toCents(props.amount) -
+            shares.value.reduce((sum, share) => sum + toCents(share.amount), 0)) /
+        100,
+)
+
+function add() {
+    shares.value = [...shares.value, { name: "", amount: "" }]
+}
+
+function remove(index: number) {
+    shares.value = shares.value.filter((_, i) => i !== index)
+}
+</script>
+
+<template>
+    <div
+        class="card has-title is-compact space-y-3"
+        role="group"
+        aria-labelledby="shares-title"
+    >
+        <p id="shares-title" class="card-title">¿Alguien más paga una parte?</p>
+
+        <datalist id="share-names">
+            <option v-for="name in names" :key="name" :value="name" />
+        </datalist>
+
+        <div
+            v-for="(share, index) in shares"
+            :key="index"
+            class="space-y-1"
+        >
+            <div class="flex items-center gap-2">
+                <TextInput
+                    type="text"
+                    class="block w-full"
+                    list="share-names"
+                    placeholder="Nombre"
+                    :aria-label="`Nombre de la persona ${index + 1}`"
+                    v-model="share.name"
+                    required
+                />
+                <div class="relative w-36 shrink-0">
+                    <span
+                        class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted text-large"
+                        >$</span
+                    >
+                    <TextInput
+                        type="text"
+                        inputmode="decimal"
+                        class="block w-full pl-8"
+                        :aria-label="`Cuánto paga la persona ${index + 1}`"
+                        v-model="share.amount"
+                        required
+                    />
+                </div>
+                <button
+                    type="button"
+                    class="btn is-icon shrink-0"
+                    @click="remove(index)"
+                >
+                    <TrashIcon class="size-4" />
+                    <span class="sr-only">Quitar a la persona {{ index + 1 }}</span>
+                </button>
+            </div>
+            <InputError :message="errors[`shares.${index}.name`]" />
+            <InputError :message="errors[`shares.${index}.amount`]" />
+        </div>
+
+        <InputError :message="errors.shares" />
+
+        <div class="flex items-center justify-between gap-3">
+            <button type="button" class="link text-small" @click="add">
+                Agregar persona
+            </button>
+            <p v-if="shares.length" class="text-small text-muted">
+                Tu parte: {{ toCurrency(yours) }}
+            </p>
+        </div>
+    </div>
+</template>

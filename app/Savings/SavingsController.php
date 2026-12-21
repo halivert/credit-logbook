@@ -32,6 +32,7 @@ class SavingsController extends Controller
             'difference' => Money::fromCents($overview->savedCents() - $overview->chargedCents()),
             'replenish' => $overview->replenish,
             'missing' => Money::fromCents($overview->missingCents()),
+            'owedByPeople' => OwedByPeople::of($overview),
             'cardLimit' => $request->user()->plan()->cardLimit(),
         ]);
     }

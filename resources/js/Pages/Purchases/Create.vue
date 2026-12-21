@@ -7,6 +7,7 @@ import PrimaryButton from "@/Components/PrimaryButton.vue"
 import InputError from "@/Components/InputError.vue"
 import InputLabel from "@/Components/InputLabel.vue"
 import TextInput from "@/Components/TextInput.vue"
+import ShareFields, { type ShareInput } from "@/Components/Purchases/ShareFields.vue"
 import { today, useFormat } from "@/format"
 import { evenInstallment } from "@/installments"
 
@@ -18,6 +19,8 @@ const props = defineProps<{
     defaultKind?: "refund" | null
     /** The next closing: a purchase still pending may go there */
     maxAppliedOn: string
+    /** Names already used for who else pays, to suggest them */
+    shareNames: string[]
 }>()
 
 type Kind = "purchase" | "installments" | "refund"
@@ -40,6 +43,7 @@ const form = useForm({
     installment_amount: "",
     commission: "",
     applied_on: "",
+    shares: [] as ShareInput[],
 })
 
 const suggestedInstallment = computed(() =>
@@ -47,8 +51,10 @@ const suggestedInstallment = computed(() =>
 )
 
 function submit() {
-    form.transform(({ kind, ...data }) => ({
+    form.transform(({ kind, shares, ...data }) => ({
         ...data,
+        // Returns aren't shared
+        shares: kind === "refund" ? [] : shares,
         is_installment_purchase: kind === "installments",
         is_refund: kind === "refund",
         return_to: props.returnTo ?? undefined,
@@ -298,6 +304,14 @@ function submit() {
                                 :message="form.errors.applied_on"
                             />
                         </div>
+
+                        <ShareFields
+                            v-if="form.kind !== 'refund'"
+                            v-model="form.shares"
+                            :amount="form.amount"
+                            :names="shareNames"
+                            :errors="form.errors"
+                        />
 
                         <p
                             v-if="form.kind === 'refund'"

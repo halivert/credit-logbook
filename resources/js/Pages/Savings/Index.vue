@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Money } from "@/types"
 import type {
+    PersonOwed,
     Replenished,
     Replenishment,
     SavingCard,
@@ -39,6 +40,8 @@ const props = defineProps<{
         history: Replenished[]
         total: Money
     }
+    /** What others owe of the purchases they pay part of, not saved yet */
+    owedByPeople: PersonOwed[]
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
@@ -173,6 +176,56 @@ function destroy(item: Replenishment) {
                         <SavingsTour />
                     </TourDialog>
                 </div>
+
+                <!-- What others owe of their part of the purchases -->
+                <section
+                    v-if="owedByPeople.length"
+                    class="space-y-4"
+                    aria-labelledby="owed-title"
+                >
+                    <header class="px-1">
+                        <h3 id="owed-title" class="section-label text-body">
+                            Lo que te deben
+                        </h3>
+                        <p class="text-note text-muted">
+                            Su parte de lo que falta guardar o reponer. Al
+                            marcarlo como guardado deja de contar.
+                        </p>
+                    </header>
+
+                    <ul class="card is-list">
+                        <li v-for="person in owedByPeople" :key="person.name" class="py-3">
+                            <details>
+                                <summary
+                                    class="flex items-center justify-between gap-3 cursor-pointer"
+                                >
+                                    <span class="truncate">{{ person.name }}</span>
+                                    <span class="text-large shrink-0">
+                                        {{ toCurrency(person.amount) }}
+                                    </span>
+                                </summary>
+                                <ul class="mt-2 space-y-1">
+                                    <li
+                                        v-for="charge in person.charges"
+                                        :key="`${charge.purchase_id}-${charge.closing_date}`"
+                                        class="flex justify-between gap-3 text-small"
+                                    >
+                                        <span class="truncate">
+                                            {{ charge.concept }}
+                                            <span class="text-muted">
+                                                · {{ charge.card_name }} · corte
+                                                {{ toShortDate(charge.closing_date) }}
+                                            </span>
+                                        </span>
+                                        <span class="shrink-0">
+                                            {{ toCurrency(charge.amount) }}
+                                        </span>
+                                    </li>
+                                </ul>
+                            </details>
+                        </li>
+                    </ul>
+                </section>
 
                 <!-- Owed to the savings pockets -->
                 <section class="space-y-4" aria-labelledby="replenish-title">

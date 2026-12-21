@@ -7,6 +7,7 @@ import PrimaryButton from "@/Components/PrimaryButton.vue"
 import InputError from "@/Components/InputError.vue"
 import InputLabel from "@/Components/InputLabel.vue"
 import TextInput from "@/Components/TextInput.vue"
+import ShareFields, { type ShareInput } from "@/Components/Purchases/ShareFields.vue"
 import { useFormat } from "@/format"
 import { evenInstallment } from "@/installments"
 
@@ -16,6 +17,8 @@ const props = defineProps<{
     baseInstallmentAmount: string | null
     /** The next closing: a purchase still pending may go there */
     maxAppliedOn: string
+    /** Names already used for who else pays, to suggest them */
+    shareNames: string[]
 }>()
 
 const form = useForm({
@@ -28,6 +31,12 @@ const form = useForm({
     commission: props.purchase.commission ?? "",
     interest_rate: props.purchase.interest_rate ?? "",
     applied_on: props.purchase.applied_on ?? "",
+    shares: (props.purchase.shares ?? []).map(
+        (share): ShareInput => ({
+            name: share.name,
+            amount: Number(share.amount).toFixed(2),
+        }),
+    ),
 })
 
 const { toCurrency } = useFormat()
@@ -51,7 +60,11 @@ const installmentMayBeStale = computed(
 )
 
 function submit() {
-    form.patch(route("purchases.update", props.purchase))
+    form.transform(({ shares, ...data }) => ({
+        ...data,
+        // Returns aren't shared
+        ...(props.purchase.is_refund ? {} : { shares }),
+    })).patch(route("purchases.update", props.purchase))
 }
 </script>
 
@@ -306,6 +319,14 @@ function submit() {
                                 :message="form.errors.applied_on"
                             />
                         </div>
+
+                        <ShareFields
+                            v-if="!purchase.is_refund"
+                            v-model="form.shares"
+                            :amount="form.amount"
+                            :names="shareNames"
+                            :errors="form.errors"
+                        />
 
                         <PrimaryButton
                             type="submit"

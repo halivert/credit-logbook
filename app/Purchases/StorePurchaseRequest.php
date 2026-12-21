@@ -13,7 +13,7 @@ class StorePurchaseRequest extends FormRequest
     /** Banks in Mexico offer up to 48 months, some up to 60 */
     public const MAX_INSTALLMENTS = 60;
 
-    use HandlesAuthorization;
+    use HandlesAuthorization, ValidatesShares;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -57,7 +57,14 @@ class StorePurchaseRequest extends FormRequest
             'installment_count' => [$exclude, 'required', 'integer', 'min:1', 'max:'.self::MAX_INSTALLMENTS],
             'commission' => [$exclude, 'nullable', ...Money::rules('0')],
             'interest_rate' => [$exclude, 'nullable', 'decimal:0,2', 'min:0', 'max:200'],
+
+            ...$this->shareRules(),
         ];
+    }
+
+    protected function isRefund(): bool
+    {
+        return $this->boolean('is_refund');
     }
 
     public function messages(): array
@@ -79,6 +86,7 @@ class StorePurchaseRequest extends FormRequest
             'installment_count' => __('labels.installment_count'),
             'commission' => __('labels.commission'),
             'interest_rate' => __('labels.interest_rate'),
+            ...$this->shareAttributes(),
         ];
     }
 

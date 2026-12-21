@@ -53,3 +53,17 @@ export type Pocket = {
     /** The part of each payment it pays, 0 to 1 */
     share: number
 }
+
+/** What someone still owes of the purchases they pay part of */
+export type PersonOwed = {
+    name: string
+    amount: Money
+    /** Their part of each charge not saved yet */
+    charges: {
+        purchase_id: string
+        closing_date: DateString
+        concept: string
+        card_name: string
+        amount: Money
+    }[]
+}

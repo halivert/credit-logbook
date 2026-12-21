@@ -65,6 +65,12 @@ class Purchase extends Model
         return $this->hasMany(Saving::class);
     }
 
+    /** What others pay of it */
+    public function shares(): HasMany
+    {
+        return $this->hasMany(PurchaseShare::class)->orderBy('created_at');
+    }
+
     public function user(): HasOneThrough
     {
         return $this->hasOneThrough(
