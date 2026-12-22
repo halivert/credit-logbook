@@ -33,8 +33,10 @@ const form = useForm({
     applied_on: props.purchase.applied_on ?? "",
     shares: (props.purchase.shares ?? []).map(
         (share): ShareInput => ({
+            id: share.id,
             name: share.name,
             amount: Number(share.amount).toFixed(2),
+            paid: Number(share.paid),
         }),
     ),
 })
@@ -63,7 +65,9 @@ function submit() {
     form.transform(({ shares, ...data }) => ({
         ...data,
         // Returns aren't shared
-        ...(props.purchase.is_refund ? {} : { shares }),
+        ...(props.purchase.is_refund
+            ? {}
+            : { shares: shares.map(({ paid, ...share }) => share) }),
     })).patch(route("purchases.update", props.purchase))
 }
 </script>

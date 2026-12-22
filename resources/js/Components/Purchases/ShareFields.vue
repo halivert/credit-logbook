@@ -5,7 +5,14 @@ import TextInput from "@/Components/TextInput.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
 import { useFormat } from "@/format"
 
-export type ShareInput = { name: string; amount: string }
+export type ShareInput = {
+    /** Already there: it keeps what was paid */
+    id?: string
+    name: string
+    amount: string
+    /** Paid so far, to show it */
+    paid?: number
+}
 
 const props = defineProps<{
     /** The purchase's amount as typed */
@@ -21,8 +28,8 @@ const { toCurrency } = useFormat()
 
 const toCents = (value: string) => Math.round(Number(value) * 100) || 0
 
-/** What isn't given to anyone is the card holder's */
-const yours = computed(
+/** What isn't given to anyone: the default, as when nobody is written */
+const unassigned = computed(
     () =>
         (toCents(props.amount) -
             shares.value.reduce((sum, share) => sum + toCents(share.amount), 0)) /
@@ -44,14 +51,14 @@ function remove(index: number) {
 </script>
 
 <template>
-    <!-- Most purchases aren't shared: it opens only when needed -->
+    <!-- Most purchases have nobody: it opens only when needed -->
     <button
         v-if="!shares.length"
         type="button"
         class="link text-small"
         @click="add"
     >
-        Alguien más paga una parte
+        Asignar quién paga
     </button>
 
     <div
@@ -60,7 +67,7 @@ function remove(index: number) {
         role="group"
         aria-labelledby="shares-title"
     >
-        <p id="shares-title" class="card-title">¿Alguien más paga una parte?</p>
+        <p id="shares-title" class="card-title">Quién paga</p>
 
         <datalist id="share-names">
             <option v-for="name in names" :key="name" :value="name" />
@@ -77,7 +84,7 @@ function remove(index: number) {
                     type="text"
                     class="block w-full"
                     list="share-names"
-                    placeholder="Nombre"
+                    placeholder="Ej. Ana, Emergencia"
                     :aria-label="`Nombre de la persona ${index + 1}`"
                     v-model="share.name"
                     required
@@ -105,6 +112,9 @@ function remove(index: number) {
                     <span class="sr-only">Quitar a la persona {{ index + 1 }}</span>
                 </button>
             </div>
+            <p v-if="share.paid" class="text-note text-muted">
+                Ya pagó {{ toCurrency(share.paid) }}
+            </p>
             <InputError :message="errors[`shares.${index}.name`]" />
             <InputError :message="errors[`shares.${index}.amount`]" />
         </div>
@@ -116,7 +126,7 @@ function remove(index: number) {
                 Agregar persona
             </button>
             <p class="text-small text-muted">
-                Tu parte: {{ toCurrency(yours) }}
+                Sin asignar: {{ toCurrency(unassigned) }}
             </p>
         </div>
     </div>

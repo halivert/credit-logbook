@@ -5,6 +5,7 @@ namespace App\Purchases;
 use App\Support\Money;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 class UpdatePurchaseRequest extends FormRequest
@@ -53,6 +54,11 @@ class UpdatePurchaseRequest extends FormRequest
     protected function isRefund(): bool
     {
         return $this->purchase->is_refund;
+    }
+
+    protected function existingShares(): Collection
+    {
+        return $this->purchase->shares()->get()->keyBy('id');
     }
 
     public function messages(): array

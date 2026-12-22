@@ -6,6 +6,7 @@ use App\Support\Money;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 class StorePurchaseRequest extends FormRequest
@@ -65,6 +66,12 @@ class StorePurchaseRequest extends FormRequest
     protected function isRefund(): bool
     {
         return $this->boolean('is_refund');
+    }
+
+    /** A new purchase has nobody yet */
+    protected function existingShares(): Collection
+    {
+        return collect();
     }
 
     public function messages(): array

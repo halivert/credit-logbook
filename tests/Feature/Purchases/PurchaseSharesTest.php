@@ -112,7 +112,8 @@ class PurchaseSharesTest extends TestCase
         $purchase = $this->purchaseWithShares([['name' => 'Ana', 'amount' => '400']]);
 
         $this->update($purchase, ['shares' => [['name' => 'Beto', 'amount' => '300']]])
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
 
         $this->assertSame(['Beto'], $purchase->shares()->get()->pluck('name')->all());
 
@@ -156,5 +157,47 @@ class PurchaseSharesTest extends TestCase
 
         $this->assertStringNotContainsString('Chinita', DB::table('purchase_shares')->value('name'));
         $this->assertSame('Chinita', $purchase->shares()->sole()->name);
+    }
+
+    #[Test]
+    public function who_stays_keeps_what_they_paid(): void
+    {
+        $purchase = $this->purchaseWithShares([['name' => 'Ana', 'amount' => '400'], ['name' => 'Beto', 'amount' => '100']]);
+        [$ana, $beto] = [$purchase->shares()->get()->firstWhere('name', 'Ana'), $purchase->shares()->get()->firstWhere('name', 'Beto')];
+        $ana->update(['paid' => '150']);
+
+        $this->update($purchase, ['shares' => [
+            ['id' => $ana->id, 'name' => 'Ana', 'amount' => '500'],
+            ['name' => 'Carla', 'amount' => '100'],
+        ]])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame('500.00', $ana->fresh()->amount);
+        $this->assertSame('150.00', $ana->fresh()->paid);
+        $this->assertModelMissing($beto);
+        $this->assertSame(2, $purchase->shares()->count());
+    }
+
+    #[Test]
+    public function a_part_is_not_lowered_below_what_was_paid(): void
+    {
+        $purchase = $this->purchaseWithShares([['name' => 'Ana', 'amount' => '400']]);
+        $ana = $purchase->shares()->sole();
+        $ana->update(['paid' => '150']);
+
+        $this->update($purchase, ['shares' => [['id' => $ana->id, 'name' => 'Ana', 'amount' => '149.99']]])
+            ->assertSessionHasErrors('shares.0.amount');
+    }
+
+    #[Test]
+    public function a_part_of_another_purchase_is_not_taken(): void
+    {
+        $purchase = $this->purchaseWithShares([['name' => 'Ana', 'amount' => '400']]);
+        $other = $this->purchaseWithShares([['name' => 'Beto', 'amount' => '100']])->shares()->sole();
+
+        $this->update($purchase, ['shares' => [['id' => $other->id, 'name' => 'Beto', 'amount' => '100']]])
+            ->assertSessionHasErrors('shares.0.name');
+
+        $this->assertSame('Beto', $other->fresh()->name);
+        $this->assertSame(1, $purchase->shares()->count());
     }
 }

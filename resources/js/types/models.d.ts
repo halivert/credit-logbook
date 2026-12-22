@@ -90,12 +90,13 @@ export type Purchase = {
     shares?: PurchaseShare[]
 }
 
-/** Part of a purchase someone else pays; the rest is the card holder's */
+/** Who pays part of a purchase, and how much they paid so far */
 export type PurchaseShare = {
     id: string
     purchase_id: string
     name: string
     amount: Decimal
+    paid: Decimal
 }
 
 export type PaginationLink = {

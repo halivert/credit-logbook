@@ -3,6 +3,7 @@ import type { Money } from "@/types"
 import type {
     PersonOwed,
     Replenished,
+    ShareRow,
     Replenishment,
     SavingCard,
     SavingCharge,
@@ -40,8 +41,12 @@ const props = defineProps<{
         history: Replenished[]
         total: Money
     }
-    /** What others owe of the purchases they pay part of, not saved yet */
-    owedByPeople: PersonOwed[]
+    /** Who pays part of the purchases and how much they still owe */
+    whoPays: {
+        people: PersonOwed[]
+        /** Paid in full, latest first: they can still be unticked */
+        paid: ShareRow[]
+    }
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
@@ -58,6 +63,21 @@ function asCharge(item: Replenishment): SavingCharge {
         kind: "purchase",
         amount: item.amount,
         saved: item.repaid,
+    }
+}
+
+// Someone's part is marked like a charge: paid all of it or part
+function shareAsCharge(share: ShareRow): SavingCharge {
+    return {
+        purchase_id: share.id,
+        closing_date: share.date,
+        date: share.date,
+        concept: share.concept,
+        kind: "purchase",
+        amount: share.amount,
+        saved: share.paid,
+        card_name: share.card_name,
+        read_only: share.read_only,
     }
 }
 
@@ -177,54 +197,71 @@ function destroy(item: Replenishment) {
                     </TourDialog>
                 </div>
 
-                <!-- What others owe of their part of the purchases -->
+                <!-- Who pays part of the purchases: crossed out as they pay -->
                 <section
-                    v-if="owedByPeople.length"
+                    v-if="whoPays.people.length || whoPays.paid.length"
                     class="space-y-4"
-                    aria-labelledby="owed-title"
+                    aria-labelledby="who-pays-title"
                 >
                     <header class="px-1">
-                        <h3 id="owed-title" class="section-label text-body">
-                            Lo que te deben
+                        <h3 id="who-pays-title" class="section-label text-body">
+                            Quién paga
                         </h3>
                         <p class="text-note text-muted">
-                            Su parte de lo que falta guardar o reponer. Al
-                            marcarlo como guardado deja de contar.
+                            Lo que falta de cada parte. Márcala conforme te
+                            paguen; si solo pagaron una parte, usa "Parcial".
                         </p>
                     </header>
 
-                    <ul class="card is-list">
-                        <li v-for="person in owedByPeople" :key="person.name" class="py-3">
-                            <details>
-                                <summary
-                                    class="flex items-center justify-between gap-3 cursor-pointer"
-                                >
-                                    <span class="truncate">{{ person.name }}</span>
-                                    <span class="text-large shrink-0">
-                                        {{ toCurrency(person.amount) }}
-                                    </span>
-                                </summary>
-                                <ul class="mt-2 space-y-1">
-                                    <li
-                                        v-for="charge in person.charges"
-                                        :key="`${charge.purchase_id}-${charge.closing_date}`"
-                                        class="flex justify-between gap-3 text-small"
-                                    >
-                                        <span class="truncate">
-                                            {{ charge.concept }}
-                                            <span class="text-muted">
-                                                · {{ charge.card_name }} · corte
-                                                {{ toShortDate(charge.closing_date) }}
-                                            </span>
-                                        </span>
-                                        <span class="shrink-0">
-                                            {{ toCurrency(charge.amount) }}
-                                        </span>
-                                    </li>
-                                </ul>
-                            </details>
-                        </li>
-                    </ul>
+                    <details
+                        v-for="person in whoPays.people"
+                        :key="person.name"
+                        class="space-y-2"
+                    >
+                        <summary
+                            class="card is-compact flex items-center justify-between gap-3 cursor-pointer"
+                        >
+                            <span class="truncate font-medium">{{ person.name }}</span>
+                            <span class="text-large shrink-0">
+                                {{ toCurrency(person.owed) }}
+                            </span>
+                        </summary>
+                        <ul class="card is-list">
+                            <ChargeRow
+                                v-for="share in person.shares"
+                                :key="share.id"
+                                :charge="shareAsCharge(share)"
+                                :url="route('purchase-shares.update', share.id)"
+                                payment
+                            />
+                        </ul>
+                    </details>
+
+                    <p
+                        v-if="!whoPays.people.length"
+                        class="card is-empty text-center text-small text-muted"
+                    >
+                        Nadie debe nada.
+                    </p>
+
+                    <details v-if="whoPays.paid.length" class="space-y-2">
+                        <summary class="section-label text-small px-1">
+                            Ya pagado ({{ whoPays.paid.length }})
+                        </summary>
+                        <p class="text-note text-muted px-1">
+                            Si marcaste algo por error, desmárcalo y vuelve a
+                            contar.
+                        </p>
+                        <ul class="card is-list">
+                            <ChargeRow
+                                v-for="share in whoPays.paid"
+                                :key="share.id"
+                                :charge="{ ...shareAsCharge(share), concept: `${share.name} · ${share.concept}` }"
+                                :url="route('purchase-shares.update', share.id)"
+                                payment
+                            />
+                        </ul>
+                    </details>
                 </section>
 
                 <!-- Owed to the savings pockets -->

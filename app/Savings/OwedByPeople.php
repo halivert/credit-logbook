@@ -2,81 +2,69 @@
 
 namespace App\Savings;
 
-use App\Purchases\Purchase;
+use App\Models\User;
+use App\Purchases\PurchaseShare;
 use App\Support\Money;
 use Illuminate\Support\Collection;
 
 /**
- * What others still owe of the purchases they pay part of: their part of
- * each charge Guardado has pending, still to save for a card or to put
- * back in the pockets, that isn't saved yet.
- *
- * - Their part of a charge is in proportion to their share of the purchase:
- *   of an installment, that part of the installment.
- * - What's saved of a charge covers the others first and the card holder
- *   last: it's usually their money coming in.
- * - Future installments aren't owed until a closing charges them, as in
- *   Guardado.
+ * Who pays part of the purchases and how much they still owe: their whole
+ * part from the start, less what they paid, like a row per person crossed
+ * out as they pay. Names written differently ("Ana", "ana") are one.
  */
 final class OwedByPeople
 {
+    /** How many paid in full are kept to untick by mistake */
+    private const HISTORY = 20;
+
     /**
-     * @return Collection<int, array{name: string, amount: float, charges: Collection}>
+     * @return array{people: Collection, paid: Collection}
      */
-    public static function of(SavingsOverview $overview): Collection
+    public static function of(User $user): array
     {
-        $charges = $overview->cards
-            ->flatMap(fn (array $card) => collect($card['charges'])
-                ->map(fn (array $charge) => [...$charge, 'card_name' => $card['name']]))
-            ->concat($overview->replenish['charges'])
-            ->filter(fn (array $charge) => $charge['amount'] > $charge['saved']);
+        $writable = $user->writableCreditCardIds();
 
-        $purchases = Purchase::query()
-            ->whereIn('id', $charges->pluck('purchase_id')->unique())
-            ->whereHas('shares')
-            ->with('shares')
+        $shares = PurchaseShare::query()
+            ->whereHas('purchase.creditCard', fn ($query) => $query->whereBelongsTo($user))
+            ->with('purchase.creditCard')
             ->get()
-            ->keyBy('id');
+            ->map(fn (PurchaseShare $share) => [
+                'id' => $share->id,
+                'name' => $share->name,
+                'concept' => $share->purchase->concept,
+                'date' => $share->purchase->date->toDateString(),
+                'card_name' => $share->purchase->creditCard->name,
+                'read_only' => $writable !== null && ! $writable->contains($share->purchase->credit_card_id),
+                'amount' => (float) $share->amount,
+                'paid' => (float) $share->paid,
+                'updated_at' => $share->updated_at,
+            ]);
 
-        return $charges
-            ->filter(fn (array $charge) => $purchases->has($charge['purchase_id']))
-            ->flatMap(fn (array $charge) => self::owedOf($charge, $purchases->get($charge['purchase_id'])))
-            ->groupBy(fn (array $owed) => mb_strtolower($owed['name']))
-            ->map(fn (Collection $owed) => [
-                'name' => $owed->first()['name'],
-                'amount' => Money::fromCents($owed->sum('cents')),
-                'charges' => $owed->map(fn (array $item) => [
-                    'purchase_id' => $item['charge']['purchase_id'],
-                    'closing_date' => $item['charge']['closing_date'],
-                    'concept' => $item['charge']['concept'],
-                    'card_name' => $item['charge']['card_name'],
-                    'amount' => Money::fromCents($item['cents']),
-                ])->values(),
-            ])
-            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
+        [$owed, $paid] = $shares->partition(fn (array $share) => Money::toCents($share['paid']) < Money::toCents($share['amount']));
+
+        return [
+            'people' => $owed
+                ->sortBy('date')
+                ->groupBy(fn (array $share) => mb_strtolower($share['name']))
+                ->map(fn (Collection $shares) => [
+                    'name' => $shares->first()['name'],
+                    'owed' => Money::fromCents($shares->sum(
+                        fn (array $share) => Money::toCents($share['amount']) - Money::toCents($share['paid'])
+                    )),
+                    'shares' => $shares->map(fn (array $share) => self::row($share))->values(),
+                ])
+                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+                ->values(),
+            'paid' => $paid
+                ->sortByDesc('updated_at')
+                ->take(self::HISTORY)
+                ->map(fn (array $share) => self::row($share))
+                ->values(),
+        ];
     }
 
-    /**
-     * @return list<array{name: string, cents: int, charge: array}>
-     */
-    private static function owedOf(array $charge, Purchase $purchase): array
+    private static function row(array $share): array
     {
-        $chargeCents = Money::toCents($charge['amount']);
-        $purchaseCents = Money::toCents($purchase->getRawOriginal('amount'));
-        $savedCents = Money::toCents($charge['saved']);
-        $owed = [];
-
-        foreach ($purchase->shares as $share) {
-            $partCents = intdiv($chargeCents * Money::toCents($share->getRawOriginal('amount')) + intdiv($purchaseCents, 2), $purchaseCents);
-            $covered = min($partCents, $savedCents);
-            $savedCents -= $covered;
-
-            if ($partCents > $covered) {
-                $owed[] = ['name' => $share->name, 'cents' => $partCents - $covered, 'charge' => $charge];
-            }
-        }
-
-        return $owed;
+        return collect($share)->except('updated_at')->all();
     }
 }
