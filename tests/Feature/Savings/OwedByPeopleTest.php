@@ -6,6 +6,7 @@ use App\CreditCards\CreditCard;
 use App\Purchases\Purchase;
 use App\Purchases\PurchaseShare;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -14,8 +15,10 @@ use Tests\TestCase;
  * Who pays part of the purchases owes all of it from the start, less what
  * they paid, like a row per person crossed out as they pay.
  *
- * - Micheladas: $1,000, Ana and Beto $250 each
- * - Lavadora: 12 × $100, Emergencia pays $600
+ * Closing on the 20th, today is November 27th:
+ * - Micheladas, November 10th: $1,000, Ana and Beto $250 each; this closing
+ * - Lavadora, September 15th: 12 × $100, Emergencia pays $600; the 3rd
+ *   installment this closing, the 4th next
  */
 class OwedByPeopleTest extends TestCase
 {
@@ -31,7 +34,15 @@ class OwedByPeopleTest extends TestCase
     {
         parent::setUp();
 
-        $this->creditCard = CreditCard::factory()->create(['name' => 'Oro']);
+        $this->travelTo(Carbon::parse('2026-11-27 12:00', 'America/Mexico_City'));
+
+        $this->creditCard = CreditCard::factory()->create([
+            'name' => 'Oro',
+            'closing_date' => 20,
+            'due_date' => 9,
+            'limit' => '30000',
+            'timezone' => 'America/Mexico_City',
+        ]);
 
         $micheladas = $this->purchase(['concept' => 'Micheladas', 'date' => '2026-11-10', 'amount' => '1000']);
         $this->ana = $micheladas->shares()->create(['name' => 'Ana', 'amount' => '250']);
@@ -148,5 +159,31 @@ class OwedByPeopleTest extends TestCase
 
         $this->pay($this->beto, '10')->assertNotFound();
         $this->assertOwed([]);
+    }
+
+    #[Test]
+    public function what_has_no_name_is_its_part_of_what_is_still_to_save(): void
+    {
+        // Half of Micheladas and half of each installment: $500 + $50 + $50
+        $this->get(route('savings.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('whoPays.unassigned', 600));
+
+        $this->put(route('savings.update', $this->ana->purchase_id), [
+            'closing_date' => '2026-11-20',
+            'amount' => '400',
+        ])->assertSessionHasNoErrors();
+
+        // Half of the $600 of Micheladas still to save
+        $this->get(route('savings.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('whoPays.unassigned', 400));
+    }
+
+    #[Test]
+    public function a_purchase_nobody_was_given_counts_whole(): void
+    {
+        $this->purchase(['concept' => 'Tacos', 'date' => '2026-11-25', 'amount' => '200']);
+
+        $this->get(route('savings.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('whoPays.unassigned', 800));
     }
 }

@@ -11,6 +11,9 @@ use Illuminate\Support\Collection;
  * Who pays part of the purchases and how much they still owe: their whole
  * part from the start, less what they paid, like a row per person crossed
  * out as they pay. Names written differently ("Ana", "ana") are one.
+ *
+ * What has no name (the default) has no balance of its own: it's the part
+ * nobody was given of what Guardado still has to save.
  */
 final class OwedByPeople
 {
@@ -18,9 +21,9 @@ final class OwedByPeople
     private const HISTORY = 20;
 
     /**
-     * @return array{people: Collection, paid: Collection}
+     * @return array{people: Collection, paid: Collection, unassigned: float}
      */
-    public static function of(User $user): array
+    public static function of(User $user, SavingsOverview $overview): array
     {
         $writable = $user->writableCreditCardIds();
 
@@ -60,7 +63,39 @@ final class OwedByPeople
                 ->take(self::HISTORY)
                 ->map(fn (array $share) => self::row($share))
                 ->values(),
+            'unassigned' => Money::fromCents(self::unassignedCents($overview)),
         ];
+    }
+
+    /**
+     * Of each charge not saved in full, the part of the purchase nobody was
+     * given: all of it when nobody was.
+     */
+    private static function unassignedCents(SavingsOverview $overview): int
+    {
+        $charges = $overview->cards
+            ->flatMap(fn (array $card) => $card['charges'])
+            ->filter(fn (array $charge) => $charge['amount'] > $charge['saved']);
+
+        $shares = PurchaseShare::query()
+            ->whereIn('purchase_id', $charges->pluck('purchase_id')->unique())
+            ->with('purchase')
+            ->get()
+            ->groupBy('purchase_id');
+
+        return $charges->sum(function (array $charge) use ($shares) {
+            $unsavedCents = Money::toCents($charge['amount']) - Money::toCents($charge['saved']);
+            $purchaseShares = $shares->get($charge['purchase_id']);
+
+            if (! $purchaseShares) {
+                return $unsavedCents;
+            }
+
+            $purchaseCents = Money::toCents($purchaseShares->first()->purchase->getRawOriginal('amount'));
+            $unassignedCents = $purchaseCents - $purchaseShares->sum(fn (PurchaseShare $share) => Money::toCents($share->getRawOriginal('amount')));
+
+            return intdiv($unsavedCents * $unassignedCents + intdiv($purchaseCents, 2), $purchaseCents);
+        });
     }
 
     private static function row(array $share): array

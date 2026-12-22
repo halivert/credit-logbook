@@ -46,6 +46,8 @@ const props = defineProps<{
         people: PersonOwed[]
         /** Paid in full, latest first: they can still be unticked */
         paid: ShareRow[]
+        /** The part with no name of what's still to save */
+        unassigned: Money
     }
 }>()
 
@@ -213,6 +215,19 @@ function destroy(item: Replenishment) {
                         </p>
                     </header>
 
+                    <!-- The default: no balance of its own, what's left to save -->
+                    <div class="card is-compact flex items-center justify-between gap-3">
+                        <span class="min-w-0">
+                            <span class="block font-medium">Sin asignar</span>
+                            <span class="block text-note text-muted">
+                                Lo que falta guardar sin nombre
+                            </span>
+                        </span>
+                        <span class="text-large shrink-0">
+                            {{ toCurrency(whoPays.unassigned) }}
+                        </span>
+                    </div>
+
                     <details
                         v-for="person in whoPays.people"
                         :key="person.name"
@@ -241,7 +256,7 @@ function destroy(item: Replenishment) {
                         v-if="!whoPays.people.length"
                         class="card is-empty text-center text-small text-muted"
                     >
-                        Nadie debe nada.
+                        Nadie más debe nada.
                     </p>
 
                     <details v-if="whoPays.paid.length" class="space-y-2">
