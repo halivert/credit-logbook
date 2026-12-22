@@ -4,6 +4,7 @@ namespace App\Savings;
 
 use App\Models\User;
 use App\Purchases\PurchaseShare;
+use App\Purchases\ShareAllocation;
 use App\Support\Money;
 use Illuminate\Support\Collection;
 
@@ -13,7 +14,8 @@ use Illuminate\Support\Collection;
  * out as they pay. Names written differently ("Ana", "ana") are one.
  *
  * What has no name (the default) has no balance of its own: it's the part
- * nobody was given of what Guardado still has to save.
+ * nobody was given of what Guardado still has to save. What's saved of a
+ * charge covers first what the others paid of it: it's their money.
  */
 final class OwedByPeople
 {
@@ -69,7 +71,8 @@ final class OwedByPeople
 
     /**
      * Of each charge not saved in full, the part of the purchase nobody was
-     * given: all of it when nobody was.
+     * given (all of it when nobody was), less what's saved there beyond
+     * what the others already paid of it.
      */
     private static function unassignedCents(SavingsOverview $overview): int
     {
@@ -79,22 +82,38 @@ final class OwedByPeople
 
         $shares = PurchaseShare::query()
             ->whereIn('purchase_id', $charges->pluck('purchase_id')->unique())
-            ->with('purchase')
+            ->with('purchase.creditCard')
             ->get()
             ->groupBy('purchase_id');
 
-        return $charges->sum(function (array $charge) use ($shares) {
-            $unsavedCents = Money::toCents($charge['amount']) - Money::toCents($charge['saved']);
+        // What the others paid, by purchase and closing
+        $othersPaid = $shares->map(function (Collection $purchaseShares) {
+            $purchaseCharges = ShareAllocation::charges($purchaseShares->first()->purchase);
+
+            return $purchaseShares->reduce(function (array $paid, PurchaseShare $share) use ($purchaseCharges) {
+                foreach (ShareAllocation::of($share, Money::toCents($share->paid), $purchaseCharges) as $closing => $cents) {
+                    $paid[$closing] = ($paid[$closing] ?? 0) + $cents;
+                }
+
+                return $paid;
+            }, []);
+        });
+
+        return $charges->sum(function (array $charge) use ($shares, $othersPaid) {
+            $chargeCents = Money::toCents($charge['amount']);
+            $savedCents = Money::toCents($charge['saved']);
             $purchaseShares = $shares->get($charge['purchase_id']);
 
             if (! $purchaseShares) {
-                return $unsavedCents;
+                return $chargeCents - $savedCents;
             }
 
             $purchaseCents = Money::toCents($purchaseShares->first()->purchase->getRawOriginal('amount'));
             $unassignedCents = $purchaseCents - $purchaseShares->sum(fn (PurchaseShare $share) => Money::toCents($share->getRawOriginal('amount')));
+            $partCents = ShareAllocation::partOf($chargeCents, $unassignedCents, $purchaseCents);
+            $ownSavedCents = max(0, $savedCents - ($othersPaid->get($charge['purchase_id'])[$charge['closing_date']] ?? 0));
 
-            return intdiv($unsavedCents * $unassignedCents + intdiv($purchaseCents, 2), $purchaseCents);
+            return max(0, $partCents - $ownSavedCents);
         });
     }
 

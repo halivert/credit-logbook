@@ -5,6 +5,7 @@ namespace Tests\Feature\Purchases;
 use App\CreditCards\CreditCard;
 use App\Purchases\Purchase;
 use App\Purchases\PurchaseShare;
+use App\Savings\Saving;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -30,6 +31,8 @@ class WhoPaysTest extends TestCase
 
     private PurchaseShare $beto;
 
+    private PurchaseShare $emergencia;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -48,13 +51,14 @@ class WhoPaysTest extends TestCase
         $this->ana = $micheladas->shares()->create(['name' => 'Ana', 'amount' => '250']);
         $this->beto = $micheladas->shares()->create(['name' => 'Beto', 'amount' => '250']);
 
-        $this->purchase([
+        $lavadora = $this->purchase([
             'concept' => 'Lavadora',
             'date' => '2026-09-15',
             'amount' => '1200',
             'installment_count' => 12,
             'installment_amount' => '100',
-        ])->shares()->create(['name' => 'Emergencia', 'amount' => '600']);
+        ]);
+        $this->emergencia = $lavadora->shares()->create(['name' => 'Emergencia', 'amount' => '600']);
 
         $this->actingAs($this->creditCard->user);
     }
@@ -173,9 +177,79 @@ class WhoPaysTest extends TestCase
             'amount' => '400',
         ])->assertSessionHasNoErrors();
 
-        // Half of the $600 of Micheladas still to save
+        // Nobody paid: the $400 saved are the default's, $100 of its part left
         $this->get(route('who-pays.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('unassigned', 400));
+            ->assertInertia(fn (Assert $page) => $page->where('unassigned', 200));
+    }
+
+    #[Test]
+    public function what_someone_pays_is_saved_too_and_not_counted_as_the_defaults(): void
+    {
+        $this->pay($this->ana, '250')
+            ->assertSessionHas('status', 'También se guardaron $250.00 en Guardado.');
+
+        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '250.00');
+
+        // Ana's $250 saved don't lower the default's $500
+        $this->get(route('who-pays.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('unassigned', 600)
+                ->where('status', 'También se guardaron $250.00 en Guardado.'));
+
+        $this->pay($this->ana, '0')
+            ->assertSessionHas('status', 'También se quitaron $250.00 de Guardado.');
+
+        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '0.00');
+    }
+
+    #[Test]
+    public function it_is_saved_on_top_of_what_was_already_saved_up_to_the_charge(): void
+    {
+        $this->put(route('savings.update', $this->ana->purchase_id), [
+            'closing_date' => '2026-11-20',
+            'amount' => '900',
+        ])->assertSessionHasNoErrors();
+
+        $this->pay($this->ana, '250')
+            ->assertSessionHas('status', 'También se guardaron $100.00 en Guardado.');
+
+        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '1000.00');
+    }
+
+    #[Test]
+    public function in_installments_it_covers_the_oldest_first_skipping_closings_paid_before_guardado(): void
+    {
+        // $50 of each installment: September and October were paid before
+        // the card was followed in Guardado, so only November is saved
+        $this->pay($this->emergencia, '120')
+            ->assertSessionHas('status', 'También se guardaron $20.00 en Guardado.');
+
+        $this->assertSaved($this->emergencia->purchase_id, '2026-11-20', '20.00');
+        $this->assertDatabaseCount('savings', 1);
+    }
+
+    #[Test]
+    public function a_paid_closing_followed_in_guardado_is_put_back(): void
+    {
+        // Followed from October on
+        $this->put(route('savings.update', $this->emergencia->purchase_id), [
+            'closing_date' => '2026-10-20',
+            'amount' => '10',
+        ])->assertSessionHasNoErrors();
+
+        $this->pay($this->emergencia, '100')
+            ->assertSessionHas('status', 'También se guardaron $50.00 en Guardado.');
+
+        $this->assertSaved($this->emergencia->purchase_id, '2026-10-20', '60.00');
+        $this->assertNotNull(Saving::query()->where('closing_date', '2026-10-20')->sole()->replenished_at);
+    }
+
+    private function assertSaved(string $purchaseId, string $closing, string $amount): void
+    {
+        $this->assertSame($amount, number_format((float) Saving::query()
+            ->where('purchase_id', $purchaseId)
+            ->whereDate('closing_date', $closing)
+            ->value('amount'), 2, '.', ''));
     }
 
     #[Test]

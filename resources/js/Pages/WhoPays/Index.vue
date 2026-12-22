@@ -17,6 +17,8 @@ defineProps<{
     paid: ShareRow[]
     /** The part with no name of what Guardado still has to save */
     unassigned: Money
+    /** What marking a payment also saved in Guardado */
+    status?: string | null
 }>()
 
 const { toCurrency } = useFormat()
@@ -49,8 +51,17 @@ function asCharge(share: ShareRow): SavingCharge {
             <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-4">
                 <p class="reading text-small text-muted">
                     Lo que falta de cada parte de las compras. Márcala conforme
-                    te paguen; si solo pagaron una parte, usa "Parcial". Se
-                    asigna al registrar o editar una compra.
+                    te paguen; si solo pagaron una parte, usa "Parcial". Lo que
+                    pagan también se marca como guardado. Se asigna al
+                    registrar o editar una compra.
+                </p>
+
+                <p
+                    v-if="status"
+                    class="card is-compact text-small text-success"
+                    role="status"
+                >
+                    {{ status }}
                 </p>
 
                 <!-- The default: no balance of its own, what's left to save -->
