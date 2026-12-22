@@ -3,17 +3,29 @@
 namespace App\Purchases;
 
 use App\Http\Controllers\Controller;
+use App\Savings\OwedByPeople;
+use App\Savings\SavingsOverview;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
- * How much of their part someone paid so far, from Guardado: all of it
- * takes them off the list, less puts them back.
+ * Who pays part of the purchases and how much they still owe; marking
+ * what someone paid: all of it takes them off the list, less puts them
+ * back.
  */
 class PurchaseShareController extends Controller
 {
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+
+        return Inertia::render('WhoPays/Index', OwedByPeople::of($user, SavingsOverview::of($user)));
+    }
+
     public function update(Request $request, PurchaseShare $purchaseShare): RedirectResponse
     {
         // A read-only card can't be marked either

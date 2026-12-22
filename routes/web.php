@@ -185,9 +185,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->name('savings.update');
 
     /**
-     * How much of their part of a purchase someone paid so far
+     * Who pays part of the purchases and how much of it they paid so far
      */
-    Route::put('/guardado/quien-paga/{purchaseShare}', [PurchaseShareController::class, 'update'])
+    Route::get('/quien-paga', [PurchaseShareController::class, 'index'])
+        ->name('who-pays.index');
+
+    Route::put('/quien-paga/{purchaseShare}', [PurchaseShareController::class, 'update'])
         ->name('purchase-shares.update');
 
     /**

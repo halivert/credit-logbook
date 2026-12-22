@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Savings;
+namespace Tests\Feature\Purchases;
 
 use App\CreditCards\CreditCard;
 use App\Purchases\Purchase;
@@ -20,7 +20,7 @@ use Tests\TestCase;
  * - Lavadora, September 15th: 12 × $100, Emergencia pays $600; the 3rd
  *   installment this closing, the 4th next
  */
-class OwedByPeopleTest extends TestCase
+class WhoPaysTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -77,10 +77,10 @@ class OwedByPeopleTest extends TestCase
 
     private function assertOwed(array $expected): void
     {
-        $this->get(route('savings.index'))
+        $this->get(route('who-pays.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where(
-                'whoPays.people',
+                'people',
                 fn ($people) => collect($people)->mapWithKeys(fn ($person) => [$person['name'] => (float) $person['owed']])->all() === $expected,
             ));
     }
@@ -88,12 +88,12 @@ class OwedByPeopleTest extends TestCase
     #[Test]
     public function each_one_owes_their_whole_part_from_the_start(): void
     {
-        $this->get(route('savings.index'))
+        $this->get(route('who-pays.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('whoPays.people.0.name', 'Ana')
-                ->where('whoPays.people.0.shares.0.concept', 'Micheladas')
-                ->where('whoPays.people.0.shares.0.card_name', 'Oro')
-                ->where('whoPays.paid', []));
+                ->where('people.0.name', 'Ana')
+                ->where('people.0.shares.0.concept', 'Micheladas')
+                ->where('people.0.shares.0.card_name', 'Oro')
+                ->where('paid', []));
 
         // In installments too: all of it, not only what's billed so far
         $this->assertOwed(['Ana' => 250.0, 'Beto' => 250.0, 'Emergencia' => 600.0]);
@@ -112,10 +112,10 @@ class OwedByPeopleTest extends TestCase
     {
         $this->pay($this->beto, '250')->assertSessionHasNoErrors();
 
-        $this->get(route('savings.index'))
+        $this->get(route('who-pays.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('whoPays.paid.0.name', 'Beto')
-                ->where('whoPays.paid.0.paid', 250));
+                ->where('paid.0.name', 'Beto')
+                ->where('paid.0.paid', 250));
         $this->assertOwed(['Ana' => 250.0, 'Emergencia' => 600.0]);
 
         $this->pay($this->beto, '0')->assertSessionHasNoErrors();
@@ -148,8 +148,8 @@ class OwedByPeopleTest extends TestCase
 
         $this->pay($this->ana, '10')->assertForbidden();
 
-        $this->get(route('savings.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('whoPays.people.0.shares.0.read_only', true));
+        $this->get(route('who-pays.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('people.0.shares.0.read_only', true));
     }
 
     #[Test]
@@ -165,8 +165,8 @@ class OwedByPeopleTest extends TestCase
     public function what_has_no_name_is_its_part_of_what_is_still_to_save(): void
     {
         // Half of Micheladas and half of each installment: $500 + $50 + $50
-        $this->get(route('savings.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('whoPays.unassigned', 600));
+        $this->get(route('who-pays.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('unassigned', 600));
 
         $this->put(route('savings.update', $this->ana->purchase_id), [
             'closing_date' => '2026-11-20',
@@ -174,8 +174,8 @@ class OwedByPeopleTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         // Half of the $600 of Micheladas still to save
-        $this->get(route('savings.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('whoPays.unassigned', 400));
+        $this->get(route('who-pays.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('unassigned', 400));
     }
 
     #[Test]
@@ -183,7 +183,7 @@ class OwedByPeopleTest extends TestCase
     {
         $this->purchase(['concept' => 'Tacos', 'date' => '2026-11-25', 'amount' => '200']);
 
-        $this->get(route('savings.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('whoPays.unassigned', 800));
+        $this->get(route('who-pays.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('unassigned', 800));
     }
 }
