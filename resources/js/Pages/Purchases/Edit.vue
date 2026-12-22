@@ -116,7 +116,7 @@ function submit() {
                             />
                         </div>
 
-                        <div class="sm:w-1/2">
+                        <div>
                             <InputLabel
                                 for="amount"
                                 :value="
@@ -279,8 +279,9 @@ function submit() {
                             </div>
                         </template>
 
-                        <!-- Usually the same day: after the amount, next to when the bank applied it -->
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <!-- Usually the same day: after the amount, above when the bank applied it. One
+                             column: two dates don't fit side by side in the card -->
+                        <div class="space-y-5">
                             <div>
                                 <InputLabel for="date" value="Fecha" />
 
@@ -313,17 +314,18 @@ function submit() {
                                     v-model="form.applied_on"
                                 />
 
+                                <p class="mt-1 text-small text-muted">
+                                    Cuando el banco la carga después de la fecha
+                                    de compra. ¿El banco todavía la tiene
+                                    pendiente? Pon la fecha en que esperas que la
+                                    aplique; corrígela cuando la veas aplicada.
+                                </p>
+
                                 <InputError
                                     class="mt-2"
                                     :message="form.errors.applied_on"
                                 />
                             </div>
-                            <p class="-mt-2 text-small text-muted sm:col-span-2">
-                                Cuando el banco la carga después de la fecha
-                                de compra. ¿El banco todavía la tiene
-                                pendiente? Pon la fecha en que esperas que la
-                                aplique; corrígela cuando la veas aplicada.
-                            </p>
                         </div>
 
                         <ShareFields

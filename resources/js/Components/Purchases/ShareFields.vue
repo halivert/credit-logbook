@@ -75,14 +75,14 @@ function remove(index: number) {
                 <TextInput
                     ref="nameInputs"
                     type="text"
-                    class="block w-full"
+                    class="block w-full min-w-0 flex-1"
                     list="share-names"
-                    placeholder="Ej. Ana, Emergencia"
+                    placeholder="Nombre"
                     :aria-label="`Nombre de la persona ${index + 1}`"
                     v-model="share.name"
                     required
                 />
-                <div class="relative w-36 shrink-0">
+                <div class="relative w-28 shrink-0">
                     <span
                         class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted text-large"
                         >$</span
@@ -114,11 +114,11 @@ function remove(index: number) {
 
         <InputError :message="errors.shares" />
 
-        <div class="flex items-center justify-between gap-3">
-            <button type="button" class="link text-small" @click="add">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <button type="button" class="link text-small whitespace-nowrap" @click="add">
                 Agregar persona
             </button>
-            <p class="text-small text-muted">
+            <p class="text-small text-muted whitespace-nowrap">
                 Sin asignar: {{ toCurrency(unassigned) }}
             </p>
         </div>
