@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CreditCard, Purchase } from "@/types"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { Head, useForm } from "@inertiajs/vue3"
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import PrimaryButton from "@/Components/PrimaryButton.vue"
@@ -42,6 +42,8 @@ const form = useForm({
 })
 
 const { toCurrency } = useFormat()
+
+const shareFields = ref<InstanceType<typeof ShareFields> | null>(null)
 
 const suggestedInstallment = computed(() =>
     evenInstallment(form.amount, form.installment_count),
@@ -325,6 +327,7 @@ function submit() {
                         </div>
 
                         <ShareFields
+                            ref="shareFields"
                             v-if="!purchase.is_refund"
                             v-model="form.shares"
                             :amount="form.amount"
@@ -332,12 +335,24 @@ function submit() {
                             :errors="form.errors"
                         />
 
-                        <PrimaryButton
-                            type="submit"
-                            class="w-full justify-center sm:w-auto"
-                            :disabled="form.processing"
-                            >Guardar</PrimaryButton
-                        >
+                        <div class="flex items-center justify-between gap-4">
+                            <!-- Not the main action: a link, away from saving -->
+                            <button
+                                v-if="!purchase.is_refund && !form.shares.length"
+                                type="button"
+                                class="link text-small"
+                                @click="shareFields?.add()"
+                            >
+                                Asignar quién paga
+                            </button>
+                            <span v-else />
+
+                            <PrimaryButton
+                                type="submit"
+                                :disabled="form.processing"
+                                >Guardar</PrimaryButton
+                            >
+                        </div>
                     </form>
                 </div>
             </div>

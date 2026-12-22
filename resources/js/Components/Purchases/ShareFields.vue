@@ -45,24 +45,17 @@ async function add() {
     nameInputs.value[shares.value.length - 1]?.focus()
 }
 
+defineExpose({ add })
+
 function remove(index: number) {
     shares.value = shares.value.filter((_, i) => i !== index)
 }
 </script>
 
 <template>
-    <!-- Most purchases have nobody: it opens only when needed -->
-    <button
-        v-if="!shares.length"
-        type="button"
-        class="link text-small"
-        @click="add"
-    >
-        Asignar quién paga
-    </button>
-
+    <!-- Most purchases have nobody: the form opens it with add() -->
     <div
-        v-else
+        v-if="shares.length"
         class="card has-title is-compact space-y-3"
         role="group"
         aria-labelledby="shares-title"

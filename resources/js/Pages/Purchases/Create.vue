@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CreditCard } from "@/types"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { Head, useForm } from "@inertiajs/vue3"
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import PrimaryButton from "@/Components/PrimaryButton.vue"
@@ -32,6 +32,8 @@ const kinds: { value: Kind; label: string }[] = [
 ]
 
 const { toCurrency } = useFormat()
+
+const shareFields = ref<InstanceType<typeof ShareFields> | null>(null)
 
 
 const form = useForm({
@@ -306,6 +308,7 @@ function submit() {
                         </div>
 
                         <ShareFields
+                            ref="shareFields"
                             v-if="form.kind !== 'refund'"
                             v-model="form.shares"
                             :amount="form.amount"
@@ -321,12 +324,24 @@ function submit() {
                             crédito.
                         </p>
 
-                        <PrimaryButton
-                            type="submit"
-                            class="w-full justify-center sm:w-auto"
-                            :disabled="form.processing"
-                            >Guardar</PrimaryButton
-                        >
+                        <div class="flex items-center justify-between gap-4">
+                            <!-- Not the main action: a link, away from saving -->
+                            <button
+                                v-if="form.kind !== 'refund' && !form.shares.length"
+                                type="button"
+                                class="link text-small"
+                                @click="shareFields?.add()"
+                            >
+                                Asignar quién paga
+                            </button>
+                            <span v-else />
+
+                            <PrimaryButton
+                                type="submit"
+                                :disabled="form.processing"
+                                >Guardar</PrimaryButton
+                            >
+                        </div>
                     </form>
                 </div>
             </div>
