@@ -116,54 +116,35 @@ function submit() {
                             />
                         </div>
 
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <InputLabel for="date" value="Fecha" />
+                        <div class="sm:w-1/2">
+                            <InputLabel
+                                for="amount"
+                                :value="
+                                    purchase.is_refund
+                                        ? 'Te devuelven'
+                                        : 'Importe'
+                                "
+                            />
 
+                            <div class="relative mt-1">
+                                <span
+                                    class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted text-large"
+                                    >$</span
+                                >
                                 <TextInput
-                                    id="date"
-                                    type="date"
-                                    class="mt-1 block w-full"
-                                    v-model="form.date"
+                                    id="amount"
+                                    type="text"
+                                    inputmode="decimal"
+                                    class="block w-full pl-8"
+                                    v-model="form.amount"
                                     required
                                 />
-
-                                <InputError
-                                    class="mt-2"
-                                    :message="form.errors.date"
-                                />
                             </div>
 
-                            <div>
-                                <InputLabel
-                                    for="amount"
-                                    :value="
-                                        purchase.is_refund
-                                            ? 'Te devuelven'
-                                            : 'Importe'
-                                    "
-                                />
-
-                                <div class="relative mt-1">
-                                    <span
-                                        class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted text-large"
-                                        >$</span
-                                    >
-                                    <TextInput
-                                        id="amount"
-                                        type="text"
-                                        inputmode="decimal"
-                                        class="block w-full pl-8"
-                                        v-model="form.amount"
-                                        required
-                                    />
-                                </div>
-
-                                <InputError
-                                    class="mt-2"
-                                    :message="form.errors.amount"
-                                />
-                            </div>
+                            <InputError
+                                class="mt-2"
+                                :message="form.errors.amount"
+                            />
                         </div>
 
                         <template v-if="purchase.is_installment_purchase">
@@ -298,32 +279,51 @@ function submit() {
                             </div>
                         </template>
 
-                        <div>
-                            <InputLabel for="applied_on">
-                                Fecha de aplicación
-                                <span class="text-muted">(opcional)</span>
-                            </InputLabel>
+                        <!-- Usually the same day: after the amount, next to when the bank applied it -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <InputLabel for="date" value="Fecha" />
 
-                            <TextInput
-                                id="applied_on"
-                                type="date"
-                                class="mt-1 block w-1/2"
-                                :min="form.date"
-                                :max="maxAppliedOn"
-                                v-model="form.applied_on"
-                            />
+                                <TextInput
+                                    id="date"
+                                    type="date"
+                                    class="mt-1 block w-full"
+                                    v-model="form.date"
+                                    required
+                                />
 
-                            <p class="mt-1 text-small text-muted">
+                                <InputError
+                                    class="mt-2"
+                                    :message="form.errors.date"
+                                />
+                            </div>
+
+                            <div>
+                                <InputLabel for="applied_on">
+                                    Fecha de aplicación
+                                    <span class="text-muted">(opcional)</span>
+                                </InputLabel>
+
+                                <TextInput
+                                    id="applied_on"
+                                    type="date"
+                                    class="mt-1 block w-full"
+                                    :min="form.date"
+                                    :max="maxAppliedOn"
+                                    v-model="form.applied_on"
+                                />
+
+                                <InputError
+                                    class="mt-2"
+                                    :message="form.errors.applied_on"
+                                />
+                            </div>
+                            <p class="-mt-2 text-small text-muted sm:col-span-2">
                                 Cuando el banco la carga después de la fecha
                                 de compra. ¿El banco todavía la tiene
                                 pendiente? Pon la fecha en que esperas que la
                                 aplique; corrígela cuando la veas aplicada.
                             </p>
-
-                            <InputError
-                                class="mt-2"
-                                :message="form.errors.applied_on"
-                            />
                         </div>
 
                         <ShareFields
