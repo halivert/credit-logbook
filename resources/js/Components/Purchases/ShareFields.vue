@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue"
+import { computed, nextTick, ref } from "vue"
 import InputError from "@/Components/InputError.vue"
 import TextInput from "@/Components/TextInput.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
@@ -29,8 +29,13 @@ const yours = computed(
         100,
 )
 
-function add() {
+const nameInputs = ref<InstanceType<typeof TextInput>[]>([])
+
+/** The new row's name is what's typed next */
+async function add() {
     shares.value = [...shares.value, { name: "", amount: "" }]
+    await nextTick()
+    nameInputs.value[shares.value.length - 1]?.focus()
 }
 
 function remove(index: number) {
@@ -39,7 +44,18 @@ function remove(index: number) {
 </script>
 
 <template>
+    <!-- Most purchases aren't shared: it opens only when needed -->
+    <button
+        v-if="!shares.length"
+        type="button"
+        class="link text-small"
+        @click="add"
+    >
+        Alguien más paga una parte
+    </button>
+
     <div
+        v-else
         class="card has-title is-compact space-y-3"
         role="group"
         aria-labelledby="shares-title"
@@ -57,6 +73,7 @@ function remove(index: number) {
         >
             <div class="flex items-center gap-2">
                 <TextInput
+                    ref="nameInputs"
                     type="text"
                     class="block w-full"
                     list="share-names"
@@ -98,7 +115,7 @@ function remove(index: number) {
             <button type="button" class="link text-small" @click="add">
                 Agregar persona
             </button>
-            <p v-if="shares.length" class="text-small text-muted">
+            <p class="text-small text-muted">
                 Tu parte: {{ toCurrency(yours) }}
             </p>
         </div>
