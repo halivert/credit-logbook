@@ -58,14 +58,9 @@ function asCharge(share: ShareRow): SavingCharge {
         <div class="py-6 sm:py-12">
             <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-4">
                 <p class="reading text-small text-muted">
-                    Lo que falta de cada parte de las compras y de lo que
-                    sacaste de tus apartados para alguien. Márcalo conforme te
-                    paguen; si solo pagaron una parte, usa "Parcial". Si una
-                    sola persona paga toda la compra, marcarla aquí o en
-                    Guardado es lo mismo; a meses, le toca cada mensualidad
-                    conforme llega. Si son varias, lo que pagan también se
-                    guarda en compras de un solo pago. Se asigna al registrar
-                    o editar una compra, o al agregar lo que sacaste.
+                    Lo que cada quien te debe de compras y de lo que sacaste de
+                    tus apartados. Márcalo conforme te pague; se asigna al
+                    registrar la compra o lo que sacaste.
                 </p>
 
                 <p
