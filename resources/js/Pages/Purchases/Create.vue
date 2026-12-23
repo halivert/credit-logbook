@@ -56,7 +56,7 @@ function submit() {
     form.transform(({ kind, shares, ...data }) => ({
         ...data,
         // Returns aren't shared
-        shares: kind === "refund" ? [] : shares,
+        shares: kind === "refund" ? [] : shares.map(({ auto, ...share }) => share),
         is_installment_purchase: kind === "installments",
         is_refund: kind === "refund",
         return_to: props.returnTo ?? undefined,

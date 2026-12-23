@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 import InputError from "@/Components/InputError.vue"
 import TextInput from "@/Components/TextInput.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
@@ -12,6 +12,8 @@ export type ShareInput = {
     amount: string
     /** Paid so far, to show it */
     paid?: number
+    /** Not typed by hand: it gets an even part of what's left */
+    auto?: boolean
 }
 
 const props = defineProps<{
@@ -38,9 +40,43 @@ const unassigned = computed(
 
 const nameInputs = ref<InstanceType<typeof TextInput>[]>([])
 
+/**
+ * What nobody typed by hand is split evenly among those not typed: the
+ * cents left over go to the first ones.
+ */
+function split(list = shares.value) {
+    const autos = list.filter((share) => share.auto)
+    if (!autos.length) return list
+
+    const typed = list
+        .filter((share) => !share.auto)
+        .reduce((sum, share) => sum + toCents(share.amount), 0)
+    const left = toCents(props.amount) - typed
+
+    if (left <= 0) {
+        autos.forEach((share) => (share.amount = ""))
+        return list
+    }
+
+    const each = Math.floor(left / autos.length)
+    autos.forEach((share, i) => {
+        const cents = each + (i < left % autos.length ? 1 : 0)
+        // "500", not "500.00": the field is narrow
+        share.amount = cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)
+    })
+
+    return list
+}
+
+watch(
+    () => props.amount,
+    () => split(),
+)
+
 /** The new row's name is what's typed next */
 async function add() {
-    shares.value = [...shares.value, { name: "", amount: "" }]
+    // The model only changes once the form takes it: split the new list
+    shares.value = split([...shares.value, { name: "", amount: "", auto: true }])
     await nextTick()
     nameInputs.value[shares.value.length - 1]?.focus()
 }
@@ -48,7 +84,13 @@ async function add() {
 defineExpose({ add })
 
 function remove(index: number) {
-    shares.value = shares.value.filter((_, i) => i !== index)
+    shares.value = split(shares.value.filter((_, i) => i !== index))
+}
+
+/** Typed by hand, it stays: the rest is split among the others */
+function typed(share: ShareInput) {
+    share.auto = false
+    split()
 }
 </script>
 
@@ -82,18 +124,19 @@ function remove(index: number) {
                     v-model="share.name"
                     required
                 />
-                <div class="relative w-28 shrink-0">
+                <div class="relative w-32 shrink-0">
                     <span
-                        class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted text-large"
+                        class="pointer-events-none absolute inset-y-0 left-2 flex items-center text-muted text-large"
                         >$</span
                     >
                     <TextInput
                         type="text"
                         inputmode="decimal"
-                        class="block w-full pl-8"
+                        class="block w-full pl-6"
                         :aria-label="`Cuánto paga la persona ${index + 1}`"
                         v-model="share.amount"
                         required
+                        @input="typed(share)"
                     />
                 </div>
                 <button
