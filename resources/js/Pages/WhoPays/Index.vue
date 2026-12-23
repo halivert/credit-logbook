@@ -23,6 +23,12 @@ defineProps<{
 
 const { toCurrency } = useFormat()
 
+function urlOf(share: ShareRow): string {
+    return share.kind === "replenishment"
+        ? route("replenishments.update", share.id)
+        : route("purchase-shares.update", share.id)
+}
+
 // Someone's part is marked like a charge: paid all of it or part
 function asCharge(share: ShareRow): SavingCharge {
     return {
@@ -33,7 +39,7 @@ function asCharge(share: ShareRow): SavingCharge {
         kind: "purchase",
         amount: share.amount,
         saved: share.paid,
-        card_name: share.card_name,
+        card_name: share.card_name ?? undefined,
         read_only: share.read_only,
     }
 }
@@ -50,11 +56,9 @@ function asCharge(share: ShareRow): SavingCharge {
         <div class="py-6 sm:py-12">
             <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-4">
                 <p class="reading text-small text-muted">
-                    Lo que falta de cada parte de las compras. Márcala conforme
-                    te paguen; si solo pagaron una parte, usa "Parcial". En
-                    compras de un solo pago, lo que pagan también se marca como
-                    guardado; a meses, márcalo en Guardado cada mes. Se asigna
-                    al registrar o editar una compra.
+                    Lo que cada quien te debe de compras y de lo que sacaste de
+                    tus apartados. Márcalo conforme te pague; se asigna al
+                    registrar la compra o lo que sacaste.
                 </p>
 
                 <p
@@ -96,7 +100,7 @@ function asCharge(share: ShareRow): SavingCharge {
                             v-for="share in person.shares"
                             :key="share.id"
                             :charge="asCharge(share)"
-                            :url="route('purchase-shares.update', share.id)"
+                            :url="urlOf(share)"
                             payment
                         />
                     </ul>
@@ -123,7 +127,7 @@ function asCharge(share: ShareRow): SavingCharge {
                             v-for="share in paid"
                             :key="share.id"
                             :charge="{ ...asCharge(share), concept: `${share.name} · ${share.concept}` }"
-                            :url="route('purchase-shares.update', share.id)"
+                            :url="urlOf(share)"
                             payment
                         />
                     </ul>

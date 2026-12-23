@@ -10,7 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Money taken from the savings pockets without a card charge: added by
- * hand, put back all at once or part by part.
+ * hand, put back all at once or part by part. When someone pays it back,
+ * it's marked in Quién paga too.
  */
 class ReplenishmentController extends Controller
 {
@@ -19,6 +20,7 @@ class ReplenishmentController extends Controller
         $validated = $request->validate([
             'date' => ['required', 'date_format:Y-m-d'],
             'concept' => ['required', 'string', 'max:255'],
+            'name' => ['nullable', 'string', 'max:100'],
             'amount' => ['required', ...Money::rules()],
         ]);
 

@@ -11,7 +11,9 @@ use Illuminate\Support\Collection;
 /**
  * Who pays part of the purchases and how much they still owe: their whole
  * part from the start, less what they paid, like a row per person crossed
- * out as they pay. Names written differently ("Ana", "ana") are one.
+ * out as they pay. What was taken from the pockets for someone counts as
+ * theirs too, put back as they pay it. Names written differently ("Ana",
+ * "ana") are one.
  *
  * What has no name (the default) has no balance of its own: it's the part
  * nobody was given of what Guardado still has to save. What's saved of a
@@ -35,6 +37,7 @@ final class OwedByPeople
             ->get()
             ->map(fn (PurchaseShare $share) => [
                 'id' => $share->id,
+                'kind' => 'share',
                 'name' => $share->name,
                 'concept' => $share->purchase->concept,
                 'date' => $share->purchase->date->toDateString(),
@@ -43,7 +46,19 @@ final class OwedByPeople
                 'amount' => (float) $share->amount,
                 'paid' => (float) $share->paid,
                 'updated_at' => $share->updated_at,
-            ]);
+            ])
+            ->concat($user->replenishments()->whereNotNull('name')->get()->map(fn (Replenishment $item) => [
+                'id' => $item->id,
+                'kind' => 'replenishment',
+                'name' => $item->name,
+                'concept' => $item->concept,
+                'date' => $item->date->toDateString(),
+                'card_name' => null,
+                'read_only' => false,
+                'amount' => (float) $item->amount,
+                'paid' => (float) $item->repaid,
+                'updated_at' => $item->updated_at,
+            ]));
 
         [$owed, $paid] = $shares->partition(fn (array $share) => Money::toCents($share['paid']) < Money::toCents($share['amount']));
 
