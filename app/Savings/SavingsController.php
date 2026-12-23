@@ -6,6 +6,7 @@ use App\CreditCards\BillingCycle;
 use App\CreditCards\PeriodCharges;
 use App\Http\Controllers\Controller;
 use App\Purchases\Purchase;
+use App\Purchases\PurchaseShare;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,8 @@ class SavingsController extends Controller
             'replenish' => $overview->replenish,
             'missing' => Money::fromCents($overview->missingCents()),
             'cardLimit' => $request->user()->plan()->cardLimit(),
+            // To suggest who pays back what was taken from the pockets
+            'shareNames' => PurchaseShare::namesOf($request->user()),
         ]);
     }
 

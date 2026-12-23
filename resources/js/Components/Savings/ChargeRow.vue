@@ -94,6 +94,7 @@ async function editPartial() {
                     <template v-if="charge.card_name">
                         · {{ charge.card_name }}</template
                     >
+                    <template v-if="charge.who"> · paga {{ charge.who }}</template>
                     <template v-if="repaidAt">
                         · repuesto el {{ toShortDate(repaidAt) }}</template
                     >

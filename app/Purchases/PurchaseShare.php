@@ -45,6 +45,7 @@ class PurchaseShare extends Model
             ->whereHas('purchase.creditCard', fn ($query) => $query->whereBelongsTo($user))
             ->get(['name'])
             ->pluck('name')
+            ->concat($user->replenishments()->whereNotNull('name')->get(['name'])->pluck('name'))
             ->unique(fn (string $name) => mb_strtolower($name))
             ->sort(SORT_NATURAL | SORT_FLAG_CASE)
             ->values()

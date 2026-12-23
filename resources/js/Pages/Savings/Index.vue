@@ -39,6 +39,8 @@ const props = defineProps<{
         history: Replenished[]
         total: Money
     }
+    /** Names already used, to suggest who pays */
+    shareNames: string[]
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
@@ -55,6 +57,7 @@ function asCharge(item: Replenishment): SavingCharge {
         kind: "purchase",
         amount: item.amount,
         saved: item.repaid,
+        who: item.name,
     }
 }
 
@@ -264,7 +267,7 @@ function destroy(item: Replenishment) {
                         </ul>
                     </details>
 
-                    <AddReplenishment />
+                    <AddReplenishment :names="shareNames" />
                 </section>
             </div>
         </div>

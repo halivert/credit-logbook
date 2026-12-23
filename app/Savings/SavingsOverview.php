@@ -5,6 +5,7 @@ namespace App\Savings;
 use App\CreditCards\CreditCard;
 use App\CreditCards\PeriodCharges;
 use App\Models\User;
+use App\Purchases\PurchaseShare;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -160,8 +161,19 @@ final class SavingsOverview
             ->sortByDesc('repaid_at')
             ->map(fn (array $item) => [...$item, 'repaid_at' => $item['repaid_at']->toDateString()]);
 
+        // Who still owes their part of each purchase to put back
+        $who = PurchaseShare::query()
+            ->whereIn('purchase_id', $owedCharges->pluck('purchase_id')->unique())
+            ->whereColumn('paid', '<', 'amount')
+            ->get()
+            ->groupBy('purchase_id')
+            ->map(fn (Collection $shares) => $shares->pluck('name')->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', '));
+
         return [
-            'charges' => $owedCharges->map(fn (array $charge) => self::replenishCharge($charge))->values(),
+            'charges' => $owedCharges->map(fn (array $charge) => [
+                ...self::replenishCharge($charge),
+                'who' => $who->get($charge['purchase_id']),
+            ])->values(),
             'manual' => $owedManual->map(fn (Replenishment $item) => self::replenishManual($item))->values(),
             'history' => $history->values(),
             'total' => Money::fromCents($cents),
@@ -189,6 +201,7 @@ final class SavingsOverview
             'id' => $item->id,
             'date' => $item->date->toDateString(),
             'concept' => $item->concept,
+            'name' => $item->name,
             'amount' => $item->amount,
             'repaid' => $item->repaid,
         ];

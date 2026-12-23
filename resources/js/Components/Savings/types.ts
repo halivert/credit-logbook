@@ -13,6 +13,8 @@ export type SavingCharge = {
     card_name?: string
     /** Its card is over the plan's limit: seen, not marked */
     read_only?: boolean
+    /** On the list to put back: who still owes their part of it */
+    who?: string | null
 }
 
 /** Taken from the savings pockets without a card charge */
@@ -20,6 +22,8 @@ export type Replenishment = {
     id: string
     date: DateString
     concept: string
+    /** Who pays it back; empty is the default */
+    name: string | null
     amount: Money
     repaid: Money
 }
@@ -57,10 +61,12 @@ export type Pocket = {
 /** Someone's part of a purchase and how much of it they paid so far */
 export type ShareRow = {
     id: string
+    /** A part of a purchase, or what was taken from the pockets for them */
+    kind: "share" | "replenishment"
     name: string
     concept: string
     date: DateString
-    card_name: string
+    card_name: string | null
     read_only: boolean
     amount: Money
     paid: Money
