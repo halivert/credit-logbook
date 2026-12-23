@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
  * Who pays part of the purchases and how much they still owe: their whole
  * part from the start, less what they paid, like a row per person crossed
  * out as they pay. What was taken from the pockets for someone counts as
- * theirs too, put back as they pay it. Names written differently ("Ana",
+ * theirs too, put back as they pay it. Who pays all of a purchase in
+ * installments owes each one as it comes, until it's saved in Guardado. Names written differently ("Ana",
  * "ana") are one.
  *
  * What has no name (the default) has no balance of its own: it's the part
@@ -31,13 +32,18 @@ final class OwedByPeople
     {
         $writable = $user->writableCreditCardIds();
 
-        $shares = PurchaseShare::query()
+        [$monthly, $shares] = PurchaseShare::query()
             ->whereHas('purchase.creditCard', fn ($query) => $query->whereBelongsTo($user))
-            ->with('purchase.creditCard')
+            ->with('purchase.creditCard', 'purchase.shares')
             ->get()
+            ->partition(fn (PurchaseShare $share) => $share->purchase->installmentPlan()
+                && $share->purchase->onlyPayer()?->is($share));
+
+        $rows = $shares
             ->map(fn (PurchaseShare $share) => [
                 'id' => $share->id,
                 'kind' => 'share',
+                'closing_date' => null,
                 'name' => $share->name,
                 'concept' => $share->purchase->concept,
                 'date' => $share->purchase->date->toDateString(),
@@ -50,6 +56,7 @@ final class OwedByPeople
             ->concat($user->replenishments()->whereNotNull('name')->get()->map(fn (Replenishment $item) => [
                 'id' => $item->id,
                 'kind' => 'replenishment',
+                'closing_date' => null,
                 'name' => $item->name,
                 'concept' => $item->concept,
                 'date' => $item->date->toDateString(),
@@ -58,9 +65,10 @@ final class OwedByPeople
                 'amount' => (float) $item->amount,
                 'paid' => (float) $item->repaid,
                 'updated_at' => $item->updated_at,
-            ]));
+            ]))
+            ->concat(self::installments($monthly, $overview));
 
-        [$owed, $paid] = $shares->partition(fn (array $share) => Money::toCents($share['paid']) < Money::toCents($share['amount']));
+        [$owed, $paid] = $rows->partition(fn (array $share) => Money::toCents($share['paid']) < Money::toCents($share['amount']));
 
         return [
             'people' => $owed
@@ -130,6 +138,38 @@ final class OwedByPeople
 
             return max(0, $partCents - $ownSavedCents);
         });
+    }
+
+    /**
+     * The installments still to save of what one person pays all of: in
+     * Guardado now or to put back. Marking one saves it there.
+     */
+    private static function installments(Collection $monthly, SavingsOverview $overview): Collection
+    {
+        $payers = $monthly->keyBy('purchase_id');
+
+        return $overview->cards
+            ->flatMap(fn (array $card) => collect($card['charges'])->map(fn (array $charge) => [
+                ...$charge,
+                'card_name' => $card['name'],
+                'read_only' => $card['read_only'],
+            ]))
+            ->concat($overview->replenish['charges'])
+            ->filter(fn (array $charge) => $payers->has($charge['purchase_id'])
+                && Money::toCents($charge['saved']) < Money::toCents($charge['amount']))
+            ->map(fn (array $charge) => [
+                'id' => $charge['purchase_id'],
+                'kind' => 'charge',
+                'closing_date' => $charge['closing_date'],
+                'name' => $payers->get($charge['purchase_id'])->name,
+                'concept' => $charge['concept'],
+                'date' => $charge['date'],
+                'card_name' => $charge['card_name'],
+                'read_only' => $charge['read_only'],
+                'amount' => (float) $charge['amount'],
+                'paid' => (float) $charge['saved'],
+                'updated_at' => null,
+            ]);
     }
 
     private static function row(array $share): array

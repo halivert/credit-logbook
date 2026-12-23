@@ -24,6 +24,8 @@ defineProps<{
 const { toCurrency } = useFormat()
 
 function urlOf(share: ShareRow): string {
+    if (share.kind === "charge") return route("savings.update", share.id)
+
     return share.kind === "replenishment"
         ? route("replenishments.update", share.id)
         : route("purchase-shares.update", share.id)
@@ -33,7 +35,7 @@ function urlOf(share: ShareRow): string {
 function asCharge(share: ShareRow): SavingCharge {
     return {
         purchase_id: share.id,
-        closing_date: share.date,
+        closing_date: share.closing_date ?? share.date,
         date: share.date,
         concept: share.concept,
         kind: "purchase",
@@ -98,7 +100,7 @@ function asCharge(share: ShareRow): SavingCharge {
                     <ul class="card is-list">
                         <ChargeRow
                             v-for="share in person.shares"
-                            :key="share.id"
+                            :key="`${share.id}-${share.closing_date}`"
                             :charge="asCharge(share)"
                             :url="urlOf(share)"
                             payment
@@ -125,7 +127,7 @@ function asCharge(share: ShareRow): SavingCharge {
                     <ul class="card is-list">
                         <ChargeRow
                             v-for="share in paid"
-                            :key="share.id"
+                            :key="`${share.id}-${share.closing_date}`"
                             :charge="{ ...asCharge(share), concept: `${share.name} · ${share.concept}` }"
                             :url="urlOf(share)"
                             payment
