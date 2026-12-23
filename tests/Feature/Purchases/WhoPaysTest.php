@@ -405,6 +405,37 @@ class WhoPaysTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('replenish.charges.0.who', null));
     }
 
+    #[Test]
+    public function who_pays_all_of_an_installment_purchase_owes_each_one_as_it_comes(): void
+    {
+        $coros = $this->purchase([
+            'concept' => 'Coros',
+            'date' => '2026-09-06',
+            'amount' => '2802',
+            'installment_count' => 6,
+            'installment_amount' => '467',
+        ]);
+        $coros->shares()->create(['name' => 'Halí', 'amount' => '2802']);
+
+        // This closing's 3rd and the next's 4th, not all of it
+        $this->assertOwed(['Ana' => 250.0, 'Beto' => 250.0, 'Emergencia' => 600.0, 'Halí' => 934.0]);
+        $this->get(route('who-pays.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('people.3.shares.0.kind', 'charge')
+                ->where('people.3.shares.0.concept', 'Coros · mensualidad 3 de 6')
+                ->where('people.3.shares.0.closing_date', '2026-11-20'));
+
+        // Marked here or in Guardado, it's the same: saved
+        $this->put(route('savings.update', $coros), [
+            'closing_date' => '2026-11-20',
+            'amount' => '467',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSaved($coros->id, '2026-11-20', '467.00');
+        $this->assertOwed(['Ana' => 250.0, 'Beto' => 250.0, 'Emergencia' => 600.0, 'Halí' => 467.0]);
+        $this->get(route('who-pays.index'))->assertInertia(fn (Assert $page) => $page->has('paid', 0));
+    }
+
     private function assertSaved(string $purchaseId, string $closing, string $amount): void
     {
         $this->assertSame($amount, number_format((float) Saving::query()

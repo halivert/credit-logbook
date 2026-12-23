@@ -24,6 +24,8 @@ defineProps<{
 const { toCurrency } = useFormat()
 
 function urlOf(share: ShareRow): string {
+    if (share.kind === "charge") return route("savings.update", share.id)
+
     return share.kind === "replenishment"
         ? route("replenishments.update", share.id)
         : route("purchase-shares.update", share.id)
@@ -33,7 +35,7 @@ function urlOf(share: ShareRow): string {
 function asCharge(share: ShareRow): SavingCharge {
     return {
         purchase_id: share.id,
-        closing_date: share.date,
+        closing_date: share.closing_date ?? share.date,
         date: share.date,
         concept: share.concept,
         kind: "purchase",
@@ -58,13 +60,12 @@ function asCharge(share: ShareRow): SavingCharge {
                 <p class="reading text-small text-muted">
                     Lo que falta de cada parte de las compras y de lo que
                     sacaste de tus apartados para alguien. Márcalo conforme te
-                    paguen; si solo pagaron una parte, usa "Parcial". En
-                    compras de un solo pago, lo que pagan también se marca como
-                    guardado, y si una sola persona paga toda la compra,
-                    marcarla en Guardado también la marca aquí; a meses,
-                    márcalo en Guardado cada mes. Lo que sacaste se marca como
-                    repuesto. Se asigna al registrar o editar una compra, o al
-                    agregar lo que sacaste.
+                    paguen; si solo pagaron una parte, usa "Parcial". Si una
+                    sola persona paga toda la compra, marcarla aquí o en
+                    Guardado es lo mismo; a meses, le toca cada mensualidad
+                    conforme llega. Si son varias, lo que pagan también se
+                    guarda en compras de un solo pago. Se asigna al registrar
+                    o editar una compra, o al agregar lo que sacaste.
                 </p>
 
                 <p
@@ -104,7 +105,7 @@ function asCharge(share: ShareRow): SavingCharge {
                     <ul class="card is-list">
                         <ChargeRow
                             v-for="share in person.shares"
-                            :key="share.id"
+                            :key="`${share.id}-${share.closing_date}`"
                             :charge="asCharge(share)"
                             :url="urlOf(share)"
                             payment
@@ -131,7 +132,7 @@ function asCharge(share: ShareRow): SavingCharge {
                     <ul class="card is-list">
                         <ChargeRow
                             v-for="share in paid"
-                            :key="share.id"
+                            :key="`${share.id}-${share.closing_date}`"
                             :charge="{ ...asCharge(share), concept: `${share.name} · ${share.concept}` }"
                             :url="urlOf(share)"
                             payment

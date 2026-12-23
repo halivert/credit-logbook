@@ -61,8 +61,13 @@ export type Pocket = {
 /** Someone's part of a purchase and how much of it they paid so far */
 export type ShareRow = {
     id: string
-    /** A part of a purchase, or what was taken from the pockets for them */
-    kind: "share" | "replenishment"
+    /**
+     * A part of a purchase, what was taken from the pockets for them, or an
+     * installment of what they pay all of (its id is the purchase's)
+     */
+    kind: "share" | "replenishment" | "charge"
+    /** An installment's closing: it's marked in Guardado */
+    closing_date: DateString | null
     name: string
     concept: string
     date: DateString
