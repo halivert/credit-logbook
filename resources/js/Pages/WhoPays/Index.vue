@@ -51,9 +51,10 @@ function asCharge(share: ShareRow): SavingCharge {
             <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-4">
                 <p class="reading text-small text-muted">
                     Lo que falta de cada parte de las compras. Márcala conforme
-                    te paguen; si solo pagaron una parte, usa "Parcial". Lo que
-                    pagan también se marca como guardado. Se asigna al
-                    registrar o editar una compra.
+                    te paguen; si solo pagaron una parte, usa "Parcial". En
+                    compras de un solo pago, lo que pagan también se marca como
+                    guardado; a meses, márcalo en Guardado cada mes. Se asigna
+                    al registrar o editar una compra.
                 </p>
 
                 <p

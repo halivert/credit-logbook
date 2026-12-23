@@ -6,7 +6,6 @@ use App\CreditCards\BillingCycle;
 use App\Http\Controllers\Controller;
 use App\Savings\OwedByPeople;
 use App\Savings\PaidClosingCharges;
-use App\Savings\Saving;
 use App\Savings\SavingsOverview;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +18,8 @@ use Inertia\Response;
 /**
  * Who pays part of the purchases and how much they still owe; marking
  * what someone paid: all of it takes them off the list, less puts them
- * back. What they pay is saved in Guardado too.
+ * back. What they pay of a single payment purchase is saved in Guardado
+ * too.
  */
 class PurchaseShareController extends Controller
 {
@@ -56,7 +56,7 @@ class PurchaseShareController extends Controller
             $previous = Money::toCents($purchaseShare->paid);
             $purchaseShare->update(['paid' => Money::fromCents($cents)]);
 
-            return $this->save($purchaseShare, $previous, $cents);
+            return $this->save($purchaseShare, $cents - $previous);
         });
 
         return back()->with('status', match (true) {
@@ -67,54 +67,49 @@ class PurchaseShareController extends Controller
     }
 
     /**
-     * What someone pays goes to the pockets: their part of each charge,
-     * oldest first, is marked as saved too, on top of what was saved there.
+     * What someone pays of a single payment purchase goes to the pockets:
+     * it's marked as saved too, on top of what was saved, up to the charge.
+     * Unticked, only what their payments saved is taken back. In
+     * installments it's marked by hand in Guardado, as each one comes.
      * A closing paid before the card was followed in Guardado is skipped:
      * marking it would put everything of it as owed to the pockets.
      *
      * @return int cents saved, negative when taken back
      */
-    private function save(PurchaseShare $share, int $previousCents, int $paidCents): int
+    private function save(PurchaseShare $share, int $deltaCents): int
     {
         $purchase = $share->purchase;
         $creditCard = $purchase->creditCard;
-        $charges = ShareAllocation::charges($purchase);
-        $before = ShareAllocation::of($share, $previousCents, $charges);
-        $after = ShareAllocation::of($share, $paidCents, $charges);
         $lastPaid = PaidClosingCharges::lastPaid($creditCard);
         $firstMarked = PaidClosingCharges::firstMarked($creditCard);
-        $savings = $purchase->savings()->get()->keyBy(fn (Saving $saving) => $saving->closing_date->toDateString());
-        $savedCents = 0;
+        $charges = ShareAllocation::charges($purchase);
+        $closing = array_key_first($charges);
+        $day = BillingCycle::day($closing);
 
-        foreach ($charges as $closing => $chargeCents) {
-            $delta = $after[$closing] - $before[$closing];
-            $day = BillingCycle::day($closing);
-
-            if ($delta === 0 || ($day->lte($lastPaid) && (! $firstMarked || $day->lt($firstMarked)))) {
-                continue;
-            }
-
-            $saving = $savings->get($closing);
-            $current = $saving ? Money::toCents($saving->amount) : 0;
-            $amount = max(0, min($chargeCents, $current + $delta));
-
-            if ($amount === $current) {
-                continue;
-            }
-
-            $purchase->savings()->updateOrCreate(
-                ['closing_date' => $closing],
-                [
-                    'amount' => Money::fromCents($amount),
-                    // As when marking it in Guardado: a paid closing is put back
-                    'replenished_at' => $amount > 0 && $day->lte($lastPaid) ? ($saving?->replenished_at ?? now()) : null,
-                ],
-            );
-
-            $savedCents += $amount - $current;
+        if (count($charges) > 1 || ($day->lte($lastPaid) && (! $firstMarked || $day->lt($firstMarked)))) {
+            return 0;
         }
 
-        return $savedCents;
+        $saving = $purchase->savings()->firstOrNew(['closing_date' => $closing]);
+        $current = Money::toCents($saving->amount);
+        $fromShares = Money::toCents($saving->from_shares);
+        $change = $deltaCents > 0
+            ? min($deltaCents, $charges[$closing] - $current)
+            : -min(-$deltaCents, $fromShares);
+
+        if ($change === 0) {
+            return 0;
+        }
+
+        $amount = $current + $change;
+        $saving->fill([
+            'amount' => Money::fromCents($amount),
+            'from_shares' => Money::fromCents($fromShares + $change),
+            // As when marking it in Guardado: a paid closing is put back
+            'replenished_at' => $amount > 0 && $day->lte($lastPaid) ? ($saving->replenished_at ?? now()) : null,
+        ])->save();
+
+        return $change;
     }
 
     private static function currency(int $cents): string

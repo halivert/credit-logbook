@@ -217,31 +217,76 @@ class WhoPaysTest extends TestCase
     }
 
     #[Test]
-    public function in_installments_it_covers_the_oldest_first_skipping_closings_paid_before_guardado(): void
+    public function unticked_only_what_their_payment_saved_is_taken_back(): void
     {
-        // $50 of each installment: September and October were paid before
-        // the card was followed in Guardado, so only November is saved
-        $this->pay($this->emergencia, '120')
-            ->assertSessionHas('status', 'También se guardaron $20.00 en Guardado.');
+        // Saved whole by hand: Ana's payment adds nothing
+        $this->put(route('savings.update', $this->ana->purchase_id), [
+            'closing_date' => '2026-11-20',
+            'amount' => '1000',
+        ])->assertSessionHasNoErrors();
 
-        $this->assertSaved($this->emergencia->purchase_id, '2026-11-20', '20.00');
-        $this->assertDatabaseCount('savings', 1);
+        $this->pay($this->ana, '250')->assertSessionMissing('status');
+        $this->pay($this->ana, '0')->assertSessionMissing('status');
+
+        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '1000.00');
+
+        // Of $900 by hand, Ana's $100 are taken back, not her $250
+        $this->put(route('savings.update', $this->ana->purchase_id), [
+            'closing_date' => '2026-11-20',
+            'amount' => '900',
+        ]);
+        $this->pay($this->ana, '250');
+        $this->pay($this->ana, '0')
+            ->assertSessionHas('status', 'También se quitaron $100.00 de Guardado.');
+
+        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '900.00');
     }
 
     #[Test]
-    public function a_paid_closing_followed_in_guardado_is_put_back(): void
+    public function lowered_by_hand_it_keeps_no_more_from_payments_than_it_has(): void
     {
-        // Followed from October on
+        $this->pay($this->ana, '250');
+
+        $this->put(route('savings.update', $this->ana->purchase_id), [
+            'closing_date' => '2026-11-20',
+            'amount' => '100',
+        ]);
+        $this->pay($this->ana, '0')
+            ->assertSessionHas('status', 'También se quitaron $100.00 de Guardado.');
+
+        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '0.00');
+    }
+
+    #[Test]
+    public function in_installments_it_is_marked_by_hand(): void
+    {
+        $this->pay($this->emergencia, '600')->assertSessionMissing('status');
+
+        $this->assertDatabaseCount('savings', 0);
+    }
+
+    #[Test]
+    public function a_closing_paid_before_guardado_is_skipped_and_one_followed_is_put_back(): void
+    {
+        $tacos = $this->purchase(['concept' => 'Tacos', 'date' => '2026-10-05', 'amount' => '300']);
+        $carlos = $tacos->shares()->create(['name' => 'Carlos', 'amount' => '100']);
+
+        // October was paid before the card was followed in Guardado
+        $this->pay($carlos, '100')->assertSessionMissing('status');
+        $this->assertDatabaseCount('savings', 0);
+        $this->pay($carlos, '0');
+
+        // Followed from October on: it's put back
         $this->put(route('savings.update', $this->emergencia->purchase_id), [
             'closing_date' => '2026-10-20',
             'amount' => '10',
         ])->assertSessionHasNoErrors();
 
-        $this->pay($this->emergencia, '100')
-            ->assertSessionHas('status', 'También se guardaron $50.00 en Guardado.');
+        $this->pay($carlos, '100')
+            ->assertSessionHas('status', 'También se guardaron $100.00 en Guardado.');
 
-        $this->assertSaved($this->emergencia->purchase_id, '2026-10-20', '60.00');
-        $this->assertNotNull(Saving::query()->where('closing_date', '2026-10-20')->sole()->replenished_at);
+        $this->assertSaved($tacos->id, '2026-10-20', '100.00');
+        $this->assertNotNull(Saving::query()->where('purchase_id', $tacos->id)->sole()->replenished_at);
     }
 
     private function assertSaved(string $purchaseId, string $closing, string $amount): void
