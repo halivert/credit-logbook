@@ -14,6 +14,8 @@ const props = defineProps<{
     repaidAt?: string
     /** Only shown, as in a tour: its state, nothing to change */
     readonly?: boolean
+    /** Someone's part of a purchase: what's marked is what they paid */
+    payment?: boolean
 }>()
 
 const { toCurrency, toShortDate } = useFormat()
@@ -98,7 +100,8 @@ async function editPartial() {
                     <template v-if="charge.read_only"> · solo lectura</template>
                     <template v-if="isRefund"> · Devolución</template>
                     <template v-else-if="isPartial">
-                        · guardado {{ toCurrency(saved) }}, faltan
+                        · {{ payment ? "pagó" : "guardado" }}
+                        {{ toCurrency(saved) }}, faltan
                         {{ toCurrency(amount - saved) }}</template
                     >
                 </span>
@@ -139,7 +142,11 @@ async function editPartial() {
                     min="0"
                     :max="amount"
                     class="w-full"
-                    :aria-label="`Cuánto guardaste de ${charge.concept}`"
+                    :aria-label="
+                        payment
+                            ? `Cuánto ha pagado de ${charge.concept}`
+                            : `Cuánto guardaste de ${charge.concept}`
+                    "
                 />
                 <InputError class="mt-1" :message="form.errors.amount" />
             </div>

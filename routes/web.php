@@ -8,6 +8,7 @@ use App\Http\Controllers\SecurityController;
 use App\Invitations\InvitationController;
 use App\Payments\PaymentController;
 use App\Purchases\PurchaseController;
+use App\Purchases\PurchaseShareController;
 use App\Reconciliations\ReconciliationController;
 use App\Savings\DispersionController;
 use App\Savings\PocketController;
@@ -182,6 +183,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::put('/guardado/{purchase}', [SavingsController::class, 'update'])
         ->name('savings.update');
+
+    /**
+     * Who pays part of the purchases and how much of it they paid so far
+     */
+    Route::get('/quien-paga', [PurchaseShareController::class, 'index'])
+        ->name('who-pays.index');
+
+    Route::put('/quien-paga/{purchaseShare}', [PurchaseShareController::class, 'update'])
+        ->name('purchase-shares.update');
 
     /**
      * Owed to the savings pockets without a card charge

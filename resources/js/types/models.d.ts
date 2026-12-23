@@ -86,6 +86,17 @@ export type Purchase = {
     remaining_installments: number | null
     /** Still to be billed in future statements */
     remaining_amount: Money
+    /** Who else pays part of it, when loaded */
+    shares?: PurchaseShare[]
+}
+
+/** Who pays part of a purchase, and how much they paid so far */
+export type PurchaseShare = {
+    id: string
+    purchase_id: string
+    name: string
+    amount: Decimal
+    paid: Decimal
 }
 
 export type PaginationLink = {

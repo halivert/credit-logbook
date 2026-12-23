@@ -53,3 +53,23 @@ export type Pocket = {
     /** The part of each payment it pays, 0 to 1 */
     share: number
 }
+
+/** Someone's part of a purchase and how much of it they paid so far */
+export type ShareRow = {
+    id: string
+    name: string
+    concept: string
+    date: DateString
+    card_name: string
+    read_only: boolean
+    amount: Money
+    paid: Money
+}
+
+/** Who pays part of the purchases and how much they still owe */
+export type PersonOwed = {
+    name: string
+    owed: Money
+    /** Not paid in full yet, oldest first */
+    shares: ShareRow[]
+}

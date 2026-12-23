@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { CreditCard, Purchase } from "@/types"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { Head, useForm } from "@inertiajs/vue3"
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue"
 import PrimaryButton from "@/Components/PrimaryButton.vue"
 import InputError from "@/Components/InputError.vue"
 import InputLabel from "@/Components/InputLabel.vue"
 import TextInput from "@/Components/TextInput.vue"
+import ShareFields, { type ShareInput } from "@/Components/Purchases/ShareFields.vue"
 import { useFormat } from "@/format"
 import { evenInstallment } from "@/installments"
 
@@ -16,6 +17,8 @@ const props = defineProps<{
     baseInstallmentAmount: string | null
     /** The next closing: a purchase still pending may go there */
     maxAppliedOn: string
+    /** Names already used for who else pays, to suggest them */
+    shareNames: string[]
 }>()
 
 const form = useForm({
@@ -28,9 +31,19 @@ const form = useForm({
     commission: props.purchase.commission ?? "",
     interest_rate: props.purchase.interest_rate ?? "",
     applied_on: props.purchase.applied_on ?? "",
+    shares: (props.purchase.shares ?? []).map(
+        (share): ShareInput => ({
+            id: share.id,
+            name: share.name,
+            amount: Number(share.amount).toFixed(2),
+            paid: Number(share.paid),
+        }),
+    ),
 })
 
 const { toCurrency } = useFormat()
+
+const shareFields = ref<InstanceType<typeof ShareFields> | null>(null)
 
 const suggestedInstallment = computed(() =>
     evenInstallment(form.amount, form.installment_count),
@@ -51,7 +64,13 @@ const installmentMayBeStale = computed(
 )
 
 function submit() {
-    form.patch(route("purchases.update", props.purchase))
+    form.transform(({ shares, ...data }) => ({
+        ...data,
+        // Returns aren't shared
+        ...(props.purchase.is_refund
+            ? {}
+            : { shares: shares.map(({ paid, ...share }) => share) }),
+    })).patch(route("purchases.update", props.purchase))
 }
 </script>
 
@@ -97,54 +116,35 @@ function submit() {
                             />
                         </div>
 
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <InputLabel for="date" value="Fecha" />
+                        <div>
+                            <InputLabel
+                                for="amount"
+                                :value="
+                                    purchase.is_refund
+                                        ? 'Te devuelven'
+                                        : 'Importe'
+                                "
+                            />
 
+                            <div class="relative mt-1">
+                                <span
+                                    class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted text-large"
+                                    >$</span
+                                >
                                 <TextInput
-                                    id="date"
-                                    type="date"
-                                    class="mt-1 block w-full"
-                                    v-model="form.date"
+                                    id="amount"
+                                    type="text"
+                                    inputmode="decimal"
+                                    class="block w-full pl-8"
+                                    v-model="form.amount"
                                     required
                                 />
-
-                                <InputError
-                                    class="mt-2"
-                                    :message="form.errors.date"
-                                />
                             </div>
 
-                            <div>
-                                <InputLabel
-                                    for="amount"
-                                    :value="
-                                        purchase.is_refund
-                                            ? 'Te devuelven'
-                                            : 'Importe'
-                                    "
-                                />
-
-                                <div class="relative mt-1">
-                                    <span
-                                        class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted text-large"
-                                        >$</span
-                                    >
-                                    <TextInput
-                                        id="amount"
-                                        type="text"
-                                        inputmode="decimal"
-                                        class="block w-full pl-8"
-                                        v-model="form.amount"
-                                        required
-                                    />
-                                </div>
-
-                                <InputError
-                                    class="mt-2"
-                                    :message="form.errors.amount"
-                                />
-                            </div>
+                            <InputError
+                                class="mt-2"
+                                :message="form.errors.amount"
+                            />
                         </div>
 
                         <template v-if="purchase.is_installment_purchase">
@@ -279,40 +279,82 @@ function submit() {
                             </div>
                         </template>
 
-                        <div>
-                            <InputLabel for="applied_on">
-                                Fecha de aplicación
-                                <span class="text-muted">(opcional)</span>
-                            </InputLabel>
+                        <!-- Usually the same day: after the amount, above when the bank applied it. One
+                             column: two dates don't fit side by side in the card -->
+                        <div class="space-y-5">
+                            <div>
+                                <InputLabel for="date" value="Fecha" />
 
-                            <TextInput
-                                id="applied_on"
-                                type="date"
-                                class="mt-1 block w-1/2"
-                                :min="form.date"
-                                :max="maxAppliedOn"
-                                v-model="form.applied_on"
-                            />
+                                <TextInput
+                                    id="date"
+                                    type="date"
+                                    class="mt-1 block w-full"
+                                    v-model="form.date"
+                                    required
+                                />
 
-                            <p class="mt-1 text-small text-muted">
-                                Cuando el banco la carga después de la fecha
-                                de compra. ¿El banco todavía la tiene
-                                pendiente? Pon la fecha en que esperas que la
-                                aplique; corrígela cuando la veas aplicada.
-                            </p>
+                                <InputError
+                                    class="mt-2"
+                                    :message="form.errors.date"
+                                />
+                            </div>
 
-                            <InputError
-                                class="mt-2"
-                                :message="form.errors.applied_on"
-                            />
+                            <div>
+                                <InputLabel for="applied_on">
+                                    Fecha de aplicación
+                                    <span class="text-muted">(opcional)</span>
+                                </InputLabel>
+
+                                <TextInput
+                                    id="applied_on"
+                                    type="date"
+                                    class="mt-1 block w-full"
+                                    :min="form.date"
+                                    :max="maxAppliedOn"
+                                    v-model="form.applied_on"
+                                />
+
+                                <p class="mt-1 text-small text-muted">
+                                    Cuando el banco la carga después de la fecha
+                                    de compra. ¿El banco todavía la tiene
+                                    pendiente? Pon la fecha en que esperas que la
+                                    aplique; corrígela cuando la veas aplicada.
+                                </p>
+
+                                <InputError
+                                    class="mt-2"
+                                    :message="form.errors.applied_on"
+                                />
+                            </div>
                         </div>
 
-                        <PrimaryButton
-                            type="submit"
-                            class="w-full justify-center sm:w-auto"
-                            :disabled="form.processing"
-                            >Guardar</PrimaryButton
-                        >
+                        <ShareFields
+                            ref="shareFields"
+                            v-if="!purchase.is_refund"
+                            v-model="form.shares"
+                            :amount="form.amount"
+                            :names="shareNames"
+                            :errors="form.errors"
+                        />
+
+                        <div class="flex items-center justify-between gap-4">
+                            <!-- Not the main action: a link, away from saving -->
+                            <button
+                                v-if="!purchase.is_refund && !form.shares.length"
+                                type="button"
+                                class="link text-small"
+                                @click="shareFields?.add()"
+                            >
+                                Asignar quién paga
+                            </button>
+                            <span v-else />
+
+                            <PrimaryButton
+                                type="submit"
+                                :disabled="form.processing"
+                                >Guardar</PrimaryButton
+                            >
+                        </div>
                     </form>
                 </div>
             </div>
