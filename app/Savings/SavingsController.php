@@ -6,9 +6,11 @@ use App\CreditCards\BillingCycle;
 use App\CreditCards\PeriodCharges;
 use App\Http\Controllers\Controller;
 use App\Purchases\Purchase;
+use App\Purchases\PurchaseShare;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,6 +35,8 @@ class SavingsController extends Controller
             'replenish' => $overview->replenish,
             'missing' => Money::fromCents($overview->missingCents()),
             'cardLimit' => $request->user()->plan()->cardLimit(),
+            // To suggest who pays back what was taken from the pockets
+            'shareNames' => PurchaseShare::namesOf($request->user()),
         ]);
     }
 
@@ -73,14 +77,28 @@ class SavingsController extends Controller
 
         // Unmarked it stays at 0: the card keeps counting from its first
         // closing marked
-        $purchase->savings()->updateOrCreate(
-            ['closing_date' => $closing->toDateString()],
-            [
+        $saving = $purchase->savings()->firstOrNew(['closing_date' => $closing->toDateString()]);
+        $fromShares = Money::toCents($saving->from_shares);
+        // Paid by one person only, in a single payment: what's saved is what
+        // they paid. In installments it's only saved: each is owed as it comes
+        $payer = $purchase->installmentPlan() ? null : $purchase->load('shares')->onlyPayer();
+
+        if (! $payer && $cents < $fromShares) {
+            throw ValidationException::withMessages([
+                'amount' => 'Ya pagaron '.number_format($fromShares / 100, 2).' en Quién paga: desmárcalo ahí.',
+            ]);
+        }
+
+        DB::transaction(function () use ($saving, $payer, $cents, $fromShares, $closing, $creditCard) {
+            $payer?->update(['paid' => Money::fromCents($cents)]);
+
+            $saving->fill([
                 'amount' => Money::fromCents($cents),
+                'from_shares' => Money::fromCents($payer ? $cents : $fromShares),
                 // The closing was paid without it: it's put back
                 'replenished_at' => $cents > 0 && $closing->lte(PaidClosingCharges::lastPaid($creditCard)) ? now() : null,
-            ],
-        );
+            ])->save();
+        });
 
         return back();
     }

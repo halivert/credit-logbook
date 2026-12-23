@@ -5,6 +5,11 @@ import InputError from "@/Components/InputError.vue"
 import InputLabel from "@/Components/InputLabel.vue"
 import TextInput from "@/Components/TextInput.vue"
 
+defineProps<{
+    /** Names already used, to suggest who pays */
+    names: string[]
+}>()
+
 // The viewer's calendar day, "Y-m-d"
 const today = () => new Date().toLocaleDateString("en-CA")
 
@@ -15,6 +20,7 @@ const form = useForm({
     date: today(),
     concept: "",
     amount: "",
+    name: "",
 })
 
 async function show() {
@@ -85,6 +91,25 @@ function submit() {
                 />
                 <InputError class="mt-1" :message="form.errors.amount" />
             </div>
+        </div>
+
+        <div>
+            <InputLabel for="replenishment-name" value="Quién paga (opcional)" />
+            <TextInput
+                id="replenishment-name"
+                v-model="form.name"
+                class="mt-1 w-full"
+                list="replenishment-names"
+                maxlength="100"
+                placeholder="Nadie: lo repones tú"
+            />
+            <datalist id="replenishment-names">
+                <option v-for="name in names" :key="name" :value="name" />
+            </datalist>
+            <p class="mt-1 text-note text-muted">
+                Si alguien te lo debe, aparece en Quién paga.
+            </p>
+            <InputError class="mt-1" :message="form.errors.name" />
         </div>
 
         <div class="flex gap-2">

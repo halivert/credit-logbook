@@ -5,6 +5,7 @@ namespace App\Purchases;
 use App\CreditCards\CreditCard;
 use App\Models\User;
 use App\Savings\Saving;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
 class Purchase extends Model
 {
-    use HasFactory, HasUuids, HasInstallments;
+    use HasFactory, HasInstallments, HasUuids;
 
     protected $fillable = [
         'concept',
@@ -53,12 +54,10 @@ class Purchase extends Model
         'remaining_amount',
     ];
 
-
     public function creditCard(): BelongsTo
     {
         return $this->belongsTo(CreditCard::class);
     }
-
 
     public function savings(): HasMany
     {
@@ -69,6 +68,20 @@ class Purchase extends Model
     public function shares(): HasMany
     {
         return $this->hasMany(PurchaseShare::class)->orderBy('created_at');
+    }
+
+    /**
+     * The one who pays all of it, if anyone does: then what's saved of it
+     * is what they paid. Needs the shares loaded.
+     */
+    public function onlyPayer(): ?PurchaseShare
+    {
+        $share = $this->shares->first();
+
+        return $this->shares->count() === 1
+            && Money::toCents($share->getRawOriginal('amount')) === Money::toCents($this->getRawOriginal('amount'))
+            ? $share
+            : null;
     }
 
     public function user(): HasOneThrough
