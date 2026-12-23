@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 import InputError from "@/Components/InputError.vue"
 import TextInput from "@/Components/TextInput.vue"
 import TrashIcon from "@/Components/Icons/TrashIcon.vue"
@@ -12,6 +12,8 @@ export type ShareInput = {
     amount: string
     /** Paid so far, to show it */
     paid?: number
+    /** Not typed by hand: it gets an even part of what's left */
+    auto?: boolean
 }
 
 const props = defineProps<{
@@ -38,9 +40,36 @@ const unassigned = computed(
 
 const nameInputs = ref<InstanceType<typeof TextInput>[]>([])
 
+/**
+ * What nobody typed by hand is split evenly among those not typed: the
+ * cents left over go to the first ones.
+ */
+function split() {
+    const autos = shares.value.filter((share) => share.auto)
+    if (!autos.length) return
+
+    const typed = shares.value
+        .filter((share) => !share.auto)
+        .reduce((sum, share) => sum + toCents(share.amount), 0)
+    const left = toCents(props.amount) - typed
+
+    if (left <= 0) {
+        autos.forEach((share) => (share.amount = ""))
+        return
+    }
+
+    const each = Math.floor(left / autos.length)
+    autos.forEach((share, i) => {
+        share.amount = ((each + (i < left % autos.length ? 1 : 0)) / 100).toFixed(2)
+    })
+}
+
+watch(() => props.amount, split)
+
 /** The new row's name is what's typed next */
 async function add() {
-    shares.value = [...shares.value, { name: "", amount: "" }]
+    shares.value = [...shares.value, { name: "", amount: "", auto: true }]
+    split()
     await nextTick()
     nameInputs.value[shares.value.length - 1]?.focus()
 }
@@ -49,6 +78,13 @@ defineExpose({ add })
 
 function remove(index: number) {
     shares.value = shares.value.filter((_, i) => i !== index)
+    split()
+}
+
+/** Typed by hand, it stays: the rest is split among the others */
+function typed(share: ShareInput) {
+    share.auto = false
+    split()
 }
 </script>
 
@@ -94,6 +130,7 @@ function remove(index: number) {
                         :aria-label="`Cuánto paga la persona ${index + 1}`"
                         v-model="share.amount"
                         required
+                        @input="typed(share)"
                     />
                 </div>
                 <button

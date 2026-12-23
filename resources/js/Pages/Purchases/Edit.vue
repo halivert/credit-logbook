@@ -69,7 +69,7 @@ function submit() {
         // Returns aren't shared
         ...(props.purchase.is_refund
             ? {}
-            : { shares: shares.map(({ paid, ...share }) => share) }),
+            : { shares: shares.map(({ paid, auto, ...share }) => share) }),
     })).patch(route("purchases.update", props.purchase))
 }
 </script>
