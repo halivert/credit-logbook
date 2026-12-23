@@ -244,18 +244,61 @@ class WhoPaysTest extends TestCase
     }
 
     #[Test]
-    public function lowered_by_hand_it_keeps_no_more_from_payments_than_it_has(): void
+    public function what_someone_paid_is_unmarked_in_who_pays_not_in_guardado(): void
     {
         $this->pay($this->ana, '250');
 
         $this->put(route('savings.update', $this->ana->purchase_id), [
             'closing_date' => '2026-11-20',
             'amount' => '100',
-        ]);
-        $this->pay($this->ana, '0')
-            ->assertSessionHas('status', 'También se quitaron $100.00 de Guardado.');
+        ])->assertSessionHasErrors(['amount' => 'Ya pagaron 250.00 en Quién paga: desmárcalo ahí.']);
 
-        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '0.00');
+        // Above it, the rest is the default's, marked by hand
+        $this->put(route('savings.update', $this->ana->purchase_id), [
+            'closing_date' => '2026-11-20',
+            'amount' => '400',
+        ])->assertSessionHasNoErrors();
+
+        $this->pay($this->ana, '0');
+
+        $this->assertSaved($this->ana->purchase_id, '2026-11-20', '150.00');
+    }
+
+    #[Test]
+    public function one_person_paying_all_of_it_is_marked_on_either_page(): void
+    {
+        $tacos = $this->purchase(['concept' => 'Tacos', 'date' => '2026-11-25', 'amount' => '200']);
+        $carlos = $tacos->shares()->create(['name' => 'Carlos', 'amount' => '200']);
+
+        // Saved in Guardado: Carlos paid it
+        $this->put(route('savings.update', $tacos), [
+            'closing_date' => '2026-12-20',
+            'amount' => '50',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('50.00', $carlos->fresh()->paid);
+
+        // Paid in Quién paga, saved; lowered in Guardado, paid less
+        $this->pay($carlos, '200');
+        $this->assertSaved($tacos->id, '2026-12-20', '200.00');
+
+        $this->put(route('savings.update', $tacos), [
+            'closing_date' => '2026-12-20',
+            'amount' => '0',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('0.00', $carlos->fresh()->paid);
+        $this->assertSaved($tacos->id, '2026-12-20', '0.00');
+    }
+
+    #[Test]
+    public function guardado_says_who_still_owes_their_part(): void
+    {
+        $this->pay($this->beto, '250');
+
+        $this->get(route('savings.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('cards.0.charges', fn ($charges) => collect($charges)->firstWhere('concept', 'Micheladas')['who'] === 'Ana'));
     }
 
     #[Test]

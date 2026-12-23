@@ -108,9 +108,9 @@ final class SavingsOverview
             ];
         });
 
-        $saved = self::savedByCharge($periods->flatMap(fn (array $period) => [
-            ...$period['current'], ...$period['next'],
-        ]));
+        $charges = $periods->flatMap(fn (array $period) => [...$period['current'], ...$period['next']]);
+        $saved = self::savedByCharge($charges);
+        $who = self::whoOwes($charges);
 
         return $periods
             ->filter(fn (array $period) => $period['owed'] || $period['next']->isNotEmpty())
@@ -129,6 +129,7 @@ final class SavingsOverview
                 'next_closing_date' => $period['statement']->nextClosing->toDateString(),
                 'charges' => self::withSaved($period['current'], $period['statement']->closing, $saved)
                     ->concat(self::withSaved($period['next'], $period['statement']->nextClosing, $saved))
+                    ->map(fn (array $charge) => [...$charge, 'who' => $who->get($charge['purchase_id'])])
                     ->values(),
             ])
             ->values();
@@ -161,13 +162,7 @@ final class SavingsOverview
             ->sortByDesc('repaid_at')
             ->map(fn (array $item) => [...$item, 'repaid_at' => $item['repaid_at']->toDateString()]);
 
-        // Who still owes their part of each purchase to put back
-        $who = PurchaseShare::query()
-            ->whereIn('purchase_id', $owedCharges->pluck('purchase_id')->unique())
-            ->whereColumn('paid', '<', 'amount')
-            ->get()
-            ->groupBy('purchase_id')
-            ->map(fn (Collection $shares) => $shares->pluck('name')->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', '));
+        $who = self::whoOwes($owedCharges);
 
         return [
             'charges' => $owedCharges->map(fn (array $charge) => [
@@ -205,6 +200,21 @@ final class SavingsOverview
             'amount' => $item->amount,
             'repaid' => $item->repaid,
         ];
+    }
+
+    /**
+     * Who still owes their part of each purchase, to tell it on its charges.
+     *
+     * @return Collection<string, string> names by purchase id
+     */
+    private static function whoOwes(Collection $charges): Collection
+    {
+        return PurchaseShare::query()
+            ->whereIn('purchase_id', $charges->pluck('purchase_id')->unique())
+            ->whereColumn('paid', '<', 'amount')
+            ->get()
+            ->groupBy('purchase_id')
+            ->map(fn (Collection $shares) => $shares->pluck('name')->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', '));
     }
 
     /**

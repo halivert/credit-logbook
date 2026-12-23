@@ -60,9 +60,11 @@ function asCharge(share: ShareRow): SavingCharge {
                     sacaste de tus apartados para alguien. Márcalo conforme te
                     paguen; si solo pagaron una parte, usa "Parcial". En
                     compras de un solo pago, lo que pagan también se marca como
-                    guardado; a meses, márcalo en Guardado cada mes. Lo que
-                    sacaste se marca como repuesto. Se asigna al registrar o
-                    editar una compra, o al agregar lo que sacaste.
+                    guardado, y si una sola persona paga toda la compra,
+                    marcarla en Guardado también la marca aquí; a meses,
+                    márcalo en Guardado cada mes. Lo que sacaste se marca como
+                    repuesto. Se asigna al registrar o editar una compra, o al
+                    agregar lo que sacaste.
                 </p>
 
                 <p

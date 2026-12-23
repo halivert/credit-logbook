@@ -13,7 +13,7 @@ export type SavingCharge = {
     card_name?: string
     /** Its card is over the plan's limit: seen, not marked */
     read_only?: boolean
-    /** On the list to put back: who still owes their part of it */
+    /** Who still owes their part of it */
     who?: string | null
 }
 

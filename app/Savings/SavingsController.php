@@ -10,6 +10,7 @@ use App\Purchases\PurchaseShare;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -76,15 +77,44 @@ class SavingsController extends Controller
 
         // Unmarked it stays at 0: the card keeps counting from its first
         // closing marked
-        $purchase->savings()->updateOrCreate(
-            ['closing_date' => $closing->toDateString()],
-            [
+        $saving = $purchase->savings()->firstOrNew(['closing_date' => $closing->toDateString()]);
+        $fromShares = Money::toCents($saving->from_shares);
+        $payer = self::onlyPayer($purchase);
+
+        if (! $payer && $cents < $fromShares) {
+            throw ValidationException::withMessages([
+                'amount' => 'Ya pagaron '.number_format($fromShares / 100, 2).' en Quién paga: desmárcalo ahí.',
+            ]);
+        }
+
+        DB::transaction(function () use ($saving, $payer, $cents, $fromShares, $closing, $creditCard) {
+            // Paid by one person only: what's saved is what they paid
+            $payer?->update(['paid' => Money::fromCents($cents)]);
+
+            $saving->fill([
                 'amount' => Money::fromCents($cents),
+                'from_shares' => Money::fromCents($payer ? $cents : $fromShares),
                 // The closing was paid without it: it's put back
                 'replenished_at' => $cents > 0 && $closing->lte(PaidClosingCharges::lastPaid($creditCard)) ? now() : null,
-            ],
-        );
+            ])->save();
+        });
 
         return back();
+    }
+
+    /**
+     * The one who pays all of a single payment purchase, if anyone does:
+     * then saving it and their paying it are the same money. Otherwise,
+     * what someone paid is unmarked in Quién paga, where it's theirs.
+     */
+    private static function onlyPayer(Purchase $purchase): ?PurchaseShare
+    {
+        $shares = $purchase->shares()->get();
+
+        return ! $purchase->installmentPlan()
+            && $shares->count() === 1
+            && Money::toCents($shares->first()->getRawOriginal('amount')) === Money::toCents($purchase->getRawOriginal('amount'))
+            ? $shares->first()
+            : null;
     }
 }
